@@ -565,16 +565,26 @@ class A3AndD2ClosureTests(unittest.TestCase):
         self.assertIn("venv", step_one.lower())
         self.assertRegex(step_one, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
 
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        quickstart = _h2_section(readme, "## Quickstart")
-        checks = _h2_section(readme, "## Checks")
-        zh = _h2_section(readme, "## 中文")
-        for label, section in (("Quickstart", quickstart), ("Checks", checks), ("中文", zh)):
-            with self.subTest(section=label):
-                self.assertIn("python3 -m pip install --group base --group screen", section)
-                self.assertNotRegex(section, r"(?m)^python3 -m pip install --group base[ \t]*$")
-        self.assertRegex(quickstart, re.compile(r"venv", re.IGNORECASE))
-        self.assertRegex(quickstart, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
+        screen_ocr_doc = "docs/screen-ocr.md"
+        self.assertTrue((ROOT / screen_ocr_doc).is_file(), screen_ocr_doc)
+        for filename, translation in (
+            ("README.md", "README.zh-CN.md"),
+            ("README.zh-CN.md", "README.md"),
+        ):
+            with self.subTest(readme=filename):
+                path = ROOT / filename
+                self.assertTrue(path.is_file(), filename)
+                readme = path.read_text(encoding="utf-8")
+                self.assertIn(f"]({translation})", readme)
+                self.assertIn(f"]({screen_ocr_doc})", readme)
+                self.assertIn("python scripts/setup.py", readme)
+                self.assertIn("python scripts/install_check.py --doctor", readme)
+                self.assertIn("python3 -m pip install --group base --group screen", readme)
+                self.assertIn("venv", readme.lower())
+                self.assertRegex(readme, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
+                self.assertRegex(readme, r"\bPython\b[^\n]*\b3\.12\b")
+                self.assertNotRegex(readme, r"(?m)^[ \t]*python3 -m pip install --group base[ \t]*$")
+                self.assertNotIn("language.txt", readme)
 
 
 if __name__ == "__main__":
