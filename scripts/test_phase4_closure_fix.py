@@ -17,6 +17,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import c04c_review
+import install_check
 import render_reading_note
 import screen_ocr
 import verify_rules
@@ -567,9 +568,10 @@ class A3AndD2ClosureTests(unittest.TestCase):
 
         screen_ocr_doc = "docs/screen-ocr.md"
         self.assertTrue((ROOT / screen_ocr_doc).is_file(), screen_ocr_doc)
-        for filename, translation in (
-            ("README.md", "README.zh-CN.md"),
-            ("README.zh-CN.md", "README.md"),
+        major, minor = install_check.MIN_PYTHON
+        for filename, translation, manual_heading in (
+            ("README.md", "README.zh-CN.md", "## Manual / Developer CLI"),
+            ("README.zh-CN.md", "README.md", "## 开发者手动命令"),
         ):
             with self.subTest(readme=filename):
                 path = ROOT / filename
@@ -579,12 +581,26 @@ class A3AndD2ClosureTests(unittest.TestCase):
                 self.assertIn(f"]({screen_ocr_doc})", readme)
                 self.assertIn("python scripts/setup.py", readme)
                 self.assertIn("python scripts/install_check.py --doctor", readme)
-                self.assertIn("python3 -m pip install --group base --group screen", readme)
-                self.assertIn("venv", readme.lower())
-                self.assertRegex(readme, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
-                self.assertRegex(readme, r"\bPython\b[^\n]*\b3\.12\b")
-                self.assertNotRegex(readme, r"(?m)^[ \t]*python3 -m pip install --group base[ \t]*$")
+                self.assertRegex(readme, rf"Python\s*(?:≥|>=)\s*{major}\.{minor}")
+                self.assertIn("evals/fixtures/delivery-examples/", readme)
+                self.assertRegex(readme, r"test fixture|测试夹具")
                 self.assertNotIn("language.txt", readme)
+
+                manual = _h2_section(readme, manual_heading)
+                self.assertIn("venv", manual.lower())
+                self.assertRegex(manual, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
+                self.assertIn("python3 -m pip install --group base --group screen", manual)
+                self.assertNotRegex(manual, r"(?m)^[ \t]*python3 -m pip install --group base[ \t]*$")
+
+        screen_ocr = (ROOT / screen_ocr_doc).read_text(encoding="utf-8")
+        english_readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for heading, anchor in (
+            ("## Quick Start", "quick-start"),
+            ("## Manual / Developer CLI", "manual--developer-cli"),
+        ):
+            with self.subTest(anchor=anchor):
+                self.assertTrue(_h2_section(english_readme, heading), heading)
+                self.assertIn(f"](../README.md#{anchor})", screen_ocr)
 
 
 if __name__ == "__main__":

@@ -24,6 +24,8 @@
 - **06:00 · 前十大持仓，截至 2024-01-31。** 合计占指数的 **31.26%**，其中微软 **7.26%**，苹果 **6.63%**。
 - **15:20 · 20 年年化总回报，截至 2023-04-30。** 标普 500 等权指数为 **11.48%**，标普 500 为 **10.29%**。
 
+全部 7 对盲测完整战绩（每对由 1 名评审核验，详见 [CHANGELOG.md](CHANGELOG.md)）：画面 OCR 生效的视频 **2 胜 0 平 0 负**（画面漏检 2 处 vs 裸模型 13 处），纯字幕或降级视频 **1 胜 1 平 3 负**（全口径 **3 胜 1 平 3 负**）。
+
 > **Is the S&P 500 Too Concentrated?** · The Plain Bagel · 2024-03-01 · [原视频](https://www.youtube.com/watch?v=h6nHqwkZOZg)
 >
 > **先记住一句话**：买标普500并不等于完全被动、毫无偏向。你其实是在押美国大公司、尤其是少数科技巨头；集中度确实升高了，但讲者认为还没到危急程度，也可以改用更宽或等权的指数来调整这笔赌注。
@@ -80,7 +82,7 @@ python scripts/install_check.py --doctor
 | 你要图表里的确切数字，或长视频里讲到的步骤和条件。 | 视频很短，你只关心它讲了什么。 |
 
 - **只支持 YouTube。** X/Twitter 支持已冻结。
-- 没有字幕的视频默认会停止，程序会打印本地语音转写（ASR）的设置指南。配置本地转写后可以继续。
+- 未配置 `ASR_BACKEND` 时，没有字幕的视频默认停止并打印本地语音转写指南。配置本地转写后可以继续。
 - 画中画里的讲义可能漏识别，画面密集的现场编程也可能超出 CPU 时间预算。回退到纯字幕时，抓取步骤会给出提示，OCR 超时也会在阅读版里标明。
 - 笔记优先保证事实可核查，行文未必有杂志文章那么流畅。
 - 快读模式跳过独立复核，保留全部机械核验。
@@ -115,15 +117,15 @@ python3 -m pip install --group base --group screen
 
 正常交付用 `--require-review`，要跳过独立复核则换成 `--fast`。离线自检用 `bash scripts/smoke.sh`。
 
-[命令参考](scripts/README.md) · [画面 OCR 配置与排查](docs/screen-ocr.md)
+[命令参考](scripts/README.md) · [画面 OCR 配置与排查](docs/screen-ocr.md)（`TFV_SCREEN_MODE=auto/slides/nameplate/off`）
 
 </details>
 
 ## 文档、实证与许可
 
-- [技能工作流程](SKILL.md) · [笔记格式和读感选项](references/delivery-format.md) · [写作范例](references/note-examples.md)
+- [技能工作流程](SKILL.md) · [笔记格式](references/delivery-format.md) · [写作范例](references/note-examples.md)
 - [画面 OCR](docs/screen-ocr.md) · [脚本参考](scripts/README.md)
-- [公开实跑记录](evals/results/live/) · [人工抽查](evals/results/spotcheck.md)
+- [公开实跑记录](evals/results/live/) · [人工抽查](evals/results/spotcheck.md) · [幻觉复测回执](evals/results/hall_j_retest_receipt.md) · [机械抽查回执](evals/results/held_out_mechanical_receipt.md)
 - [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
 - `evals/fixtures/delivery-examples/` 存放自动化测试用的测试夹具。
 - [MIT](LICENSE) · Copyright (c) 2026 HappyDrunk
