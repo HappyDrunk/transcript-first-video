@@ -17,6 +17,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import c04c_review
+import install_check
 import render_reading_note
 import screen_ocr
 import verify_rules
@@ -565,16 +566,42 @@ class A3AndD2ClosureTests(unittest.TestCase):
         self.assertIn("venv", step_one.lower())
         self.assertRegex(step_one, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
 
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        quickstart = _h2_section(readme, "## Quickstart")
-        checks = _h2_section(readme, "## Checks")
-        zh = _h2_section(readme, "## 中文")
-        for label, section in (("Quickstart", quickstart), ("Checks", checks), ("中文", zh)):
-            with self.subTest(section=label):
-                self.assertIn("python3 -m pip install --group base --group screen", section)
-                self.assertNotRegex(section, r"(?m)^python3 -m pip install --group base[ \t]*$")
-        self.assertRegex(quickstart, re.compile(r"venv", re.IGNORECASE))
-        self.assertRegex(quickstart, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
+        screen_ocr_doc = "docs/screen-ocr.md"
+        self.assertTrue((ROOT / screen_ocr_doc).is_file(), screen_ocr_doc)
+        major, minor = install_check.MIN_PYTHON
+        for filename, translation, requirements_heading, manual_heading in (
+            ("README.md", "README.zh-CN.md", "## Requirements", "## Manual / Developer CLI"),
+            ("README.zh-CN.md", "README.md", "## 运行要求", "## 开发者手动命令"),
+        ):
+            with self.subTest(readme=filename):
+                path = ROOT / filename
+                self.assertTrue(path.is_file(), filename)
+                readme = path.read_text(encoding="utf-8")
+                self.assertIn(f"]({translation})", readme)
+                self.assertIn(f"]({screen_ocr_doc})", readme)
+                self.assertIn("python scripts/setup.py", readme)
+                self.assertIn("python scripts/install_check.py --doctor", readme)
+                requirements = _h2_section(readme, requirements_heading)
+                self.assertRegex(requirements, rf"Python\s*(?:≥|>=)\s*{major}\.{minor}\b")
+                self.assertIn("evals/fixtures/delivery-examples/", readme)
+                self.assertRegex(readme, r"test fixture|测试夹具")
+                self.assertNotIn("language.txt", readme)
+
+                manual = _h2_section(readme, manual_heading)
+                self.assertIn("venv", manual.lower())
+                self.assertRegex(manual, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
+                self.assertRegex(manual, r"(?m)^[ \t]*python3 -m pip install --group base --group screen[ \t]*$")
+                self.assertNotRegex(manual, r"(?m)^[ \t]*python3 -m pip install --group base[ \t]*$")
+
+        screen_ocr = (ROOT / screen_ocr_doc).read_text(encoding="utf-8")
+        english_readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for heading, anchor in (
+            ("## Quick Start", "quick-start"),
+            ("## Manual / Developer CLI", "manual--developer-cli"),
+        ):
+            with self.subTest(anchor=anchor):
+                self.assertTrue(_h2_section(english_readme, heading), heading)
+                self.assertIn(f"](../README.md#{anchor})", screen_ocr)
 
 
 if __name__ == "__main__":
