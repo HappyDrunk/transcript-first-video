@@ -569,9 +569,9 @@ class A3AndD2ClosureTests(unittest.TestCase):
         screen_ocr_doc = "docs/screen-ocr.md"
         self.assertTrue((ROOT / screen_ocr_doc).is_file(), screen_ocr_doc)
         major, minor = install_check.MIN_PYTHON
-        for filename, translation, manual_heading in (
-            ("README.md", "README.zh-CN.md", "## Manual / Developer CLI"),
-            ("README.zh-CN.md", "README.md", "## 开发者手动命令"),
+        for filename, translation, requirements_heading, manual_heading in (
+            ("README.md", "README.zh-CN.md", "## Requirements", "## Manual / Developer CLI"),
+            ("README.zh-CN.md", "README.md", "## 运行要求", "## 开发者手动命令"),
         ):
             with self.subTest(readme=filename):
                 path = ROOT / filename
@@ -581,7 +581,8 @@ class A3AndD2ClosureTests(unittest.TestCase):
                 self.assertIn(f"]({screen_ocr_doc})", readme)
                 self.assertIn("python scripts/setup.py", readme)
                 self.assertIn("python scripts/install_check.py --doctor", readme)
-                self.assertRegex(readme, rf"Python\s*(?:≥|>=)\s*{major}\.{minor}")
+                requirements = _h2_section(readme, requirements_heading)
+                self.assertRegex(requirements, rf"Python\s*(?:≥|>=)\s*{major}\.{minor}\b")
                 self.assertIn("evals/fixtures/delivery-examples/", readme)
                 self.assertRegex(readme, r"test fixture|测试夹具")
                 self.assertNotIn("language.txt", readme)
@@ -589,7 +590,7 @@ class A3AndD2ClosureTests(unittest.TestCase):
                 manual = _h2_section(readme, manual_heading)
                 self.assertIn("venv", manual.lower())
                 self.assertRegex(manual, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
-                self.assertIn("python3 -m pip install --group base --group screen", manual)
+                self.assertRegex(manual, r"(?m)^[ \t]*python3 -m pip install --group base --group screen[ \t]*$")
                 self.assertNotRegex(manual, r"(?m)^[ \t]*python3 -m pip install --group base[ \t]*$")
 
         screen_ocr = (ROOT / screen_ocr_doc).read_text(encoding="utf-8")

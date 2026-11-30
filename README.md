@@ -82,7 +82,7 @@ In our runs, a short video took about 3 minutes in fast mode or 8 minutes in nor
 | You need exact figures from charts or steps and conditions from a long video. | You have a short video and only need the main idea. |
 
 - **YouTube only.** X/Twitter support is frozen.
-- Videos without captions stop by default and print a setup guide for local speech recognition (ASR). Configure local ASR to proceed.
+- When `ASR_BACKEND` is unset, videos without captions stop by default and print a setup guide for local speech recognition (ASR). Configure local ASR to proceed.
 - Picture-in-picture slides can be missed, and dense live coding can exceed the CPU budget. The fetch step reports when it falls back to the transcript, and the reading note flags OCR timeouts.
 - Notes prioritize verifiable accuracy over magazine-style prose.
 - Fast mode skips independent review and keeps all mechanical checks.
@@ -117,7 +117,7 @@ From the repo root, use `.venv/bin/python` for the four commands below, or `.ven
 
 Use `--require-review` for normal delivery or replace it with `--fast` to skip independent review. Run `bash scripts/smoke.sh` for an offline smoke check.
 
-[CLI reference](scripts/README.md) · [Screen OCR setup and troubleshooting](docs/screen-ocr.md)
+[CLI reference](scripts/README.md) · [Screen OCR setup and troubleshooting](docs/screen-ocr.md) (`TFV_SCREEN_MODE=auto/slides/nameplate/off`)
 
 </details>
 
