@@ -107,7 +107,7 @@ class CaptionMirrorRound4Tests(unittest.TestCase):
         with patch("urllib.request.urlopen", side_effect=invalid_url):
             with self.assertRaises(youtube_host.HostError) as cm:
                 youtube_host.http_get(
-                    "https://yt.chocolatemoo53.com/api/v1/captions/abc",
+                    "https://mirror.example/api/v1/captions/abc",
                     limit=4096, timeout=2.0, accept="text/vtt",
                 )
 

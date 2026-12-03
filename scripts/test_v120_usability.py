@@ -430,17 +430,22 @@ class NoCaptionsTests(unittest.TestCase):
     def test_whisper_hint_is_stderr_only_and_keeps_stop_reason(self):
         stops = {
             "off": ("The YouTube job is not finished because no usable captions were found and ASR is not configured. "
-                    "Retry with a working caption mirror in INVIDIOUS_INSTANCE, or set ASR_BACKEND=whisper "
-                    "for local transcription or ASR_BACKEND=openai with OPENAI_API_KEY. No note was written."),
+                    "Set ASR_BACKEND=whisper for local transcription or ASR_BACKEND=openai with OPENAI_API_KEY. "
+                    "Caption mirrors are off by default; to opt in, set INVIDIOUS_INSTANCE to a mirror URL you trust. "
+                    "No note was written."),
             "openai": ("not finished: ASR_BACKEND=openai but OPENAI_API_KEY is not set. No note was written."),
         }
-        for backend, stop in stops.items():
-            with (self.subTest(backend=backend), tempfile.TemporaryDirectory() as tmp,
-                  patch.dict(os.environ, INVIDIOUS_INSTANCE="off", ASR_BACKEND=backend, OPENAI_API_KEY=""),
+        for backend, instance in (("off", "off"), ("off", None), ("openai", "off")):
+            with (self.subTest(backend=backend, instance=instance), tempfile.TemporaryDirectory() as tmp,
+                  patch.dict(os.environ, ASR_BACKEND=backend, OPENAI_API_KEY=""),
                   patch.object(youtube_host, "ytdlp_base", return_value=["yt-dlp"]),
                   patch.object(youtube_host, "fetch_ytdlp_captions", return_value={"error": "no captions"}),
                   contextlib.redirect_stderr(io.StringIO()) as errors,
                   contextlib.redirect_stdout(io.StringIO()) as output):
+                if instance is None:
+                    os.environ.pop("INVIDIOUS_INSTANCE", None)
+                else:
+                    os.environ["INVIDIOUS_INSTANCE"] = instance
                 out = Path(tmp)
                 payload = youtube_host.run_host(video_id="fakecaption", source="https://example.invalid/watch",
                                                 out_dir=out, expected_lang="en", asr_choice="auto", verify=False)
@@ -449,7 +454,7 @@ class NoCaptionsTests(unittest.TestCase):
                 self.assertFalse((job / "note.md").exists())
                 self.assertEqual(payload["exit_code"], 2)
                 self.assertEqual(status["next_step"], "configure-asr-or-retry-captions")
-                reason = stop + " Caption attempts: yt-dlp: no captions"
+                reason = stops[backend] + " Caption attempts: yt-dlp: no captions"
                 self.assertEqual(status["reason"], reason)
                 self.assertEqual(payload["reason"], reason)
                 self.assertEqual(output.getvalue(), "")
