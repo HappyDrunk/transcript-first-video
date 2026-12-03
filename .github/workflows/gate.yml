@@ -17,95 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Gate tests
-        run: python3 scripts/test_gate.py
-      - name: A1 caption mirror fallback
-        run: python3 scripts/test_a1_caption_mirror.py
-      - name: A1 caption mirror fallback (Round 2)
-        run: python3 scripts/test_a1_caption_mirror_round2.py
-      - name: A1 caption mirror fallback (Round 3)
-        run: python3 scripts/test_a1_caption_mirror_round3.py
-      - name: A1 caption mirror fallback (Round 4)
-        run: python3 scripts/test_a1_caption_mirror_round4.py
-      - name: Reading note output
-        run: python3 scripts/test_render_reading_note.py
-      - name: Phase 6 render and verify-to-render contract
-        run: python3 scripts/test_phase6_render_contract.py
-      - name: Phase 6 validator and coverage upgrades
-        run: python3 scripts/test_phase6_validator.py
-      - name: Test Phase 6A.1 reader contracts
-        run: python3 scripts/test_phase6a1_reader.py
-      - name: Test Phase 6A.2 reader contracts
-        run: python3 scripts/test_phase6a2_reader.py
-      - name: Test Phase 6A.3 fluency and C04c guards
-        run: python3 scripts/test_phase6a3_fluency_guards.py
-      - name: Test Phase 6A.4 polish and anti-repetition
-        run: python3 scripts/test_phase6a4_polish.py
-      - name: Test Phase 6A.5 PiP OCR and gloss dedup
-        run: python3 scripts/test_phase6a5_pip_ocr_and_gloss.py
-      - name: Phase 6B long-video OCR speedup and fault tolerance
-        run: python3 scripts/test_phase6b_ocr.py
-      - name: Phase 6C ffmpeg retry and loud fallback
-        run: python3 scripts/test_phase6c_screen_fallback.py
-      - name: Read-only speech quote extraction
-        run: python3 scripts/test_extract_quote.py
-      - name: Resumable stop and C04c review
-        run: python3 scripts/test_phase4_c04c_review.py
-      - name: Outside onboarding paths
-        run: python3 scripts/test_phase4_onboarding.py
-      - name: Automatic screen acquisition
-        run: python3 scripts/test_phase4_auto_screen.py
-      - name: v1.2.0 installation and fast reading
-        run: python3 scripts/test_v120_usability.py
-      - name: Frozen regression samples (other work packages pending)
-        run: python3 scripts/test_regressions.py
-        continue-on-error: true
-      - name: Phase 1A status lifecycle
-        run: python3 scripts/test_phase1a.py
-      - name: Frozen Phase 2E tests
-        run: python3 scripts/test_phase2e.py
-      - name: Frozen Phase 2E item 6 tests
-        run: python3 scripts/test_phase2e_item6.py
-      - name: Frozen Phase 2E item 6 rerun tests
-        run: python3 scripts/test_phase2e_item6_rerun.py
-      - name: Frozen Phase 2E new-video pairs
-        run: python3 scripts/test_phase2e_new_video.py
-      - name: Frozen Phase 2E slide grouping and selection
-        run: python3 scripts/test_phase2e_slides.py
-      - name: Frozen Phase 2E formatting before submission
-        run: python3 scripts/test_phase2e_w10.py
-      - name: Frozen Phase 2E task screen-mode fallback
-        run: python3 scripts/test_phase2e_w10_mode.py
-      - name: Frozen Phase 3 bounded review correction
-        run: python3 scripts/test_phase3_review.py
-      - name: Phase 3 terminology review instructions
-        run: python3 scripts/test_phase3_review_terminology.py
-      - name: Phase 4 reading level, preferences, and examples
-        run: python3 scripts/test_phase4_reading_level.py
-      - name: Phase 4 doc weight, role split, and rule index
-        run: python3 scripts/test_phase4_doc_weight.py
-      - name: Frozen Phase 3 conference grounding pairs
-        run: python3 scripts/test_phase3_c04c.py
-      - name: RED-1 accepted note survives successful settle
-        run: python3 scripts/test_regressions.py RegressionTests.test_red1_successful_settle_preserves_accepted_note
-      - name: RED-2 old deposit survives failed settle
-        run: python3 scripts/test_regressions.py RegressionTests.test_red2_failed_settle_preserves_all_existing_deposit_files
-      - name: RED-10 fourth edit is locked
-        run: python3 scripts/test_regressions.py RegressionTests.test_red10_fourth_consecutive_edit_is_locked_as_not_delivered
-      - name: Phase 1B required regressions
-        run: >-
-          python3 -m unittest
-          scripts.test_regressions.RegressionTests.test_red3_r02_cross_cue_window
-          scripts.test_regressions.RegressionTests.test_red7_normal_imperative_openers_are_verbs
-          scripts.test_regressions.RegressionTests.test_red11_chinese_number_without_transcript_support_fails_r07
-      - name: RED-12 installation regression
-        run: python3 scripts/test_regressions.py RegressionTests.test_red12_partial_install_reports_missing_script_file
-      - name: No video-specific tokens
-        run: python3 scripts/test_no_overfit.py
-      - name: Claim grounding counts unit test
-        run: python3 scripts/test_claim_ground_check.py
-      - name: Coverage gate
-        run: python3 scripts/test_coverage_check.py
+      - name: Offline tests
+        run: python3 -m unittest discover -s scripts -p "test_*.py" -v
       - name: Evidence fixtures
         run: python3 scripts/run_evidence.py --skip-live
       - name: Verify corpus
@@ -117,3 +30,67 @@ jobs:
             git status --porcelain -- evals/results
             exit 1
           fi
+
+  coverage:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install coverage
+        run: pip install coverage
+      - name: Run tests with coverage
+        run: coverage run --source=scripts --omit="scripts/test_*.py" -m unittest discover -s scripts -p "test_*.py"
+      - name: Coverage report
+        run: |
+          coverage_report=$(coverage report -m)
+          printf '### Coverage\n\n%s\n%s\n%s\n' '```text' "$coverage_report" '```' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ['3.12', '3.13']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install dependencies
+        run: |
+          started_at=$(date +%s)
+          install_exit=0
+          python scripts/setup.py || install_exit=$?
+          finished_at=$(date +%s)
+          install_seconds=$((finished_at - started_at))
+          printf 'install_seconds=%s\n' "$install_seconds" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$install_exit"
+      - name: Verify installation
+        run: |
+          doctor_exit=0
+          python scripts/install_check.py --doctor --json > doctor-report.json || doctor_exit=$?
+          {
+            printf '### Installation doctor (exit %s)\n\n' "$doctor_exit"
+            printf '%s\n' '```json'
+            cat doctor-report.json
+            printf '%s\n' '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          test "$doctor_exit" -eq 0
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("doctor-report.json").read_bytes())
+          assert report["ok"] is True, report
+          PY
