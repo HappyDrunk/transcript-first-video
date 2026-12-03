@@ -24,7 +24,7 @@ In a blind test on the 16:56 video below, the judge checked both notes against t
 - **06:00 · Top 10 holdings, as of 2024-01-31.** **31.26%** of the index, including Microsoft at **7.26%** and Apple at **6.63%**.
 - **15:20 · 20-year annualized total return, as of 2023-04-30.** S&P 500 Equal Weight **11.48%**, S&P 500 **10.29%**.
 
-Across all 7 blind-test pairs (single judge per pair, see [CHANGELOG.md](CHANGELOG.md)): **2W / 0T / 0L** when screen OCR fired (2 vs 13 missed screen details), **1W / 1T / 3L** on transcript-only or fallback videos (**3W / 1T / 3L** overall).
+Across all 7 blind-test pairs (single judge per pair, see [CHANGELOG.md](CHANGELOG.md)): **2W / 0T / 0L** when screen OCR fired (2 vs 13 missed screen details), **1W / 1T / 3L** on transcript-only or fallback videos (**3W / 1T / 3L** overall). [blind data & recompute](evals/results/blind/)
 
 > **Is the S&P 500 Too Concentrated?** · The Plain Bagel · 2024-03-01 · [Watch the video](https://www.youtube.com/watch?v=h6nHqwkZOZg)
 >
@@ -125,7 +125,7 @@ Use `--require-review` for normal delivery or replace it with `--fast` to skip i
 
 - [Skill workflow](SKILL.md) · [Note format](references/delivery-format.md) · [Writing examples](references/note-examples.md)
 - [Screen OCR](docs/screen-ocr.md) · [Script reference](scripts/README.md)
-- [Public run records](evals/results/live/) · [Human spot check](evals/results/spotcheck.md) · [Hallucination retest](evals/results/hall_j_retest_receipt.md) · [Mechanical held-out check](evals/results/held_out_mechanical_receipt.md)
+- [Public run records](evals/results/live/) · [Human spot check](evals/results/spotcheck.md) · [Hallucination retest](evals/results/hall_j_retest_receipt.md) · [Mechanical held-out check](evals/results/held_out_mechanical_receipt.md) · [Blind evaluation & recompute](evals/results/blind/)
 - [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 - `evals/fixtures/delivery-examples/` contains test fixtures for automated checks.
 - [MIT](LICENSE) · Copyright (c) 2026 HappyDrunk

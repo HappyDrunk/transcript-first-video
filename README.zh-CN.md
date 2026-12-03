@@ -24,7 +24,7 @@
 - **06:00 · 前十大持仓，截至 2024-01-31。** 合计占指数的 **31.26%**，其中微软 **7.26%**，苹果 **6.63%**。
 - **15:20 · 20 年年化总回报，截至 2023-04-30。** 标普 500 等权指数为 **11.48%**，标普 500 为 **10.29%**。
 
-全部 7 对盲测完整战绩（每对由 1 名评审核验，详见 [CHANGELOG.md](CHANGELOG.md)）：画面 OCR 生效的视频 **2 胜 0 平 0 负**（画面漏检 2 处 vs 裸模型 13 处），纯字幕或降级视频 **1 胜 1 平 3 负**（全口径 **3 胜 1 平 3 负**）。
+全部 7 对盲测完整战绩（每对由 1 名评审核验，详见 [CHANGELOG.md](CHANGELOG.md)）：画面 OCR 生效的视频 **2 胜 0 平 0 负**（画面漏检 2 处 vs 裸模型 13 处），纯字幕或降级视频 **1 胜 1 平 3 负**（全口径 **3 胜 1 平 3 负**）。 [盲测原始数据与复算](evals/results/blind/)
 
 > **Is the S&P 500 Too Concentrated?** · The Plain Bagel · 2024-03-01 · [原视频](https://www.youtube.com/watch?v=h6nHqwkZOZg)
 >
@@ -125,7 +125,7 @@ python3 -m pip install --group base --group screen
 
 - [技能工作流程](SKILL.md) · [笔记格式](references/delivery-format.md) · [写作范例](references/note-examples.md)
 - [画面 OCR](docs/screen-ocr.md) · [脚本参考](scripts/README.md)
-- [公开实跑记录](evals/results/live/) · [人工抽查](evals/results/spotcheck.md) · [幻觉复测回执](evals/results/hall_j_retest_receipt.md) · [机械抽查回执](evals/results/held_out_mechanical_receipt.md)
+- [公开实跑记录](evals/results/live/) · [人工抽查](evals/results/spotcheck.md) · [幻觉复测回执](evals/results/hall_j_retest_receipt.md) · [机械抽查回执](evals/results/held_out_mechanical_receipt.md) · [盲测原始数据与复算](evals/results/blind/)
 - [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
 - `evals/fixtures/delivery-examples/` 存放自动化测试用的测试夹具。
 - [MIT](LICENSE) · Copyright (c) 2026 HappyDrunk
