@@ -52,6 +52,7 @@ When rain started, a neighbor brought a canvas cover to protect the ink.
 
 class CaptionMirrorTests(unittest.TestCase):
     def setUp(self) -> None:
+        tempfile.gettempdir()
         keep = {k: os.environ[k] for k in ("TEMP", "TMP", "TMPDIR", "SYSTEMROOT") if k in os.environ}
         self.enterContext(patch.dict(os.environ, {**keep, "TFV_SCREEN_MODE": "off"}, clear=True))
         self.now = 0.0
