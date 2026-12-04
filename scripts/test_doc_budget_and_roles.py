@@ -132,8 +132,8 @@ class DocWeightTests(unittest.TestCase):
         run = h2_section(skill, "## Run")
         step_one = run.split("\n1. ", 1)[1].split("\n2. ", 1)[0]
         if "setup.py" not in step_one:
-            self.assertRegex(step_one, r'--group[ \t]+base(?=$|[ \t`\'"\),.;])')
-            self.assertRegex(step_one, r'--group[ \t]+screen(?=$|[ \t`\'"\),.;])')
+            self.assertRegex(step_one, r'(?m)--group[ \t]+base(?=$|[ \t`\'"\),.;])')
+            self.assertRegex(step_one, r'(?m)--group[ \t]+screen(?=$|[ \t`\'"\),.;])')
         self.assertNotIn("on demand", step_one.lower())
         self.assertNotIn("按需", step_one.lower())
 
