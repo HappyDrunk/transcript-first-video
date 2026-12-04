@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_render_reading_note import SELECTION, write_job
+from test_helpers import SELECTION, write_job
 
 
 ROOT = Path(__file__).resolve().parents[1]

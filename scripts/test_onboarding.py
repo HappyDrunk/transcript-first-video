@@ -9,7 +9,7 @@ import tempfile
 import tomllib
 import unittest
 
-from test_render_reading_note import ROOT, write_job
+from test_helpers import ROOT, write_job
 
 
 class OnboardingTests(unittest.TestCase):

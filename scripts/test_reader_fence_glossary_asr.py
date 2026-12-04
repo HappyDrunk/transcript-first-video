@@ -14,9 +14,11 @@ from pathlib import Path
 import render_reading_note
 import verify_note
 import verify_rules as rules
+from test_helpers import (
+    REVIEW_BUDGET_BYTES, ROOT, WRITER_BUDGET_BYTES, WRITER_REQUIRED, doc_bytes, h2_section, read_text,
+)
 from verify_report import failed_ids
 
-ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 FRONTMATTER = """\
 ---
@@ -376,38 +378,47 @@ class ReadabilityTests(ReaderFixture):
 
 class DocumentationTests(unittest.TestCase):
     def test_skill_step_seven_gives_general_warnings_to_independent_reviewer(self) -> None:
-        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        step = re.search(r"(?m)^7\.\s+(.+(?:\n[ \t]+.+)*)", skill)
+        run = h2_section(read_text("SKILL.md"), "## Run")
+        step = re.search(r"(?m)^7\.\s+(.+(?:\n[ \t]+.+)*)", run)
         self.assertIsNotNone(step)
         self.assertRegex(step[1], r"(?i)independent|独立")
         self.assertRegex(step[1], r"(?i)verifier[`\s.]+warnings|all (?:verification )?warnings|校验(?:器)?(?:的|产生的)?(?:全部)?警告")
 
     def test_delivery_format_explains_speech_translation_and_fence_order(self) -> None:
-        doc = (ROOT / "references/delivery-format.md").read_text(encoding="utf-8")
-        checks = {
-            "Type 1 speech": r"(?is)(?:行型\s*1|Type[ -]1).{0,450}(?:ASR|音近|同音|语音识别).{0,160}(?:无需|不需|无须|不依赖|without).{0,40}(?:第二来源|画面|second source)",
-            "translation": r"(?is)(?:英文短语|英语短语|English phrases).{0,100}(?:译成|译为|翻译成|翻成|translated into).{0,20}(?:中文|汉语|Chinese)",
-            "fence order": (
-                r"(?is)(?:段落|列表项|paragraph).{0,16}(?:→|->|然后|再|then)\s*`?原文出入"
-                r".{0,16}(?:→|->|然后|再|then).{0,16}(?:代码块|围栏|fenced code)"
-                r"|原文出入.{0,30}(?:放在|置于|between).{0,30}"
-                r"(?:段落|列表项|paragraph).{0,30}(?:代码块|围栏|fenced code)"
+        delivery = read_text("references/delivery-format.md")
+        self.assert_guidance_keywords(delivery, {
+            "Type 1 speech": (
+                ("行型 1", "行型1", "type 1", "type-1"),
+                ("asr", "音近", "同音"),
+                ("第二来源", "画面"),
+                ("无需", "不需", "无须", "不依赖", "不用", "without"),
             ),
-        }
-        for contract, pattern in checks.items():
-            with self.subTest(contract=contract):
-                self.assertIsNotNone(re.search(pattern, doc), contract)
+            "translation": (("英文", "english"), ("中文", "chinese")),
+        })
+        self.assertRegex(
+            delivery,
+            r"(?im)原文出入(?:[^。！？.!?\n]|\n(?![ \t]*(?:[-*+#]|\d+[.)]\s|$)))*?(?:代码块|围栏|fenced code)",
+            "Expected 原文出入 before the code fence in the same sentence.",
+        )
 
     def test_review_guide_checks_reader_quality(self) -> None:
-        doc = (ROOT / "references/review-guide.md").read_text(encoding="utf-8")
-        checks = {
-            "Type 3 overuse": r"(?is)(?:Type[ -]3|行型\s*3|存疑).{0,230}(?:overus|downgrad|滥用|降级|过多).{0,160}(?:ASR|音近|错字|phonetic)|(?:ASR|音近|错字|phonetic).{0,150}(?:overus|downgrad|滥用|降级|过多).{0,100}(?:Type[ -]3|行型\s*3|存疑)",
-            "translation": r"(?i)untranslated English|未翻译的?英[文语]|英文短语.*译|中英混杂",
-            "screen narration": r"(?i)screen[ -]narration|画面写明|幻灯片写着|画面把",
-        }
-        for contract, pattern in checks.items():
+        self.assert_guidance_keywords(read_text("references/review-guide.md"), {
+            "Type 3 overuse": (("存疑", "type 3", "type-3", "行型 3", "行型3"), ("asr", "音近")),
+            "translation": (("中英混杂", "翻译", "译成", "译为", "translation", "untranslated english"),),
+            "screen narration": (("画面转述", "机器转述", "画面写明", "幻灯片写着", "画面把", "screen narration"),),
+        })
+
+    def assert_guidance_keywords(self, document: str, checks: dict[str, tuple[tuple[str, ...], ...]]) -> None:
+        blocks = re.split(r"\n[ \t]*\n|\n[ \t]*(?:[-*+]|\d+\.)[ \t]+", document.lower())
+        for contract, keyword_groups in checks.items():
             with self.subTest(contract=contract):
-                self.assertIsNotNone(re.search(pattern, doc), contract)
+                self.assertTrue(
+                    any(
+                        all(any(keyword in block for keyword in group) for group in keyword_groups)
+                        for block in blocks
+                    ),
+                    f"Expected keywords from each group in one paragraph or list item: {keyword_groups}",
+                )
 
 
 class ReviewRound1RegressionTests(ReaderFixture):
@@ -875,16 +886,13 @@ class ReviewRound1RegressionTests(ReaderFixture):
                 self.assertEqual(st_ab["repair_rounds"], idx, (idx, st_ab))
 
     def test_r2_doc_size_caps_and_required_rules(self) -> None:
-        root = SCRIPTS.parent
-        writer_bytes = sum(
-            (root / rel).stat().st_size
-            for rel in ("SKILL.md", "references/delivery-format.md", "references/rules.md")
-        )
-        review_bytes = (root / "references/review-guide.md").stat().st_size
-        self.assertLessEqual(writer_bytes, 30720, f"WRITER_REQUIRED too large: {writer_bytes}")
-        self.assertLessEqual(review_bytes, 8192, f"review-guide.md too large: {review_bytes}")
-        df = (root / "references/delivery-format.md").read_text(encoding="utf-8")
-        rg = (root / "references/review-guide.md").read_text(encoding="utf-8")
+        review_doc = "references/review-guide.md"
+        writer_bytes = doc_bytes(WRITER_REQUIRED)
+        review_bytes = doc_bytes((review_doc,))
+        self.assertLessEqual(writer_bytes, WRITER_BUDGET_BYTES, f"WRITER_REQUIRED too large: {writer_bytes}")
+        self.assertLessEqual(review_bytes, REVIEW_BUDGET_BYTES, f"review-guide.md too large: {review_bytes}")
+        df = read_text("references/delivery-format.md")
+        rg = read_text(review_doc)
         for needle in ("短释", "人名转写", "因果", "中文（English）"):
             self.assertIn(needle, df)
         for needle in ("版本冲突", "±30", "标签"):

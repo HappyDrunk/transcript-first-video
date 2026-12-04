@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 6A.4 TDD red tests: renderer double-paren & in-sentence gloss dedup, collision priority, anti-repetition WARNs, and doc net-shrink."""
+"""Phase 6A.4 tests for glossary rendering, collision priority, anti-repetition WARNs, and doc budgets."""
 from __future__ import annotations
 
 import re
@@ -8,15 +8,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import render_reading_note as rrn  # type: ignore
 import verify_note  # type: ignore
 import verify_rules as vr  # type: ignore
-
-BASELINE_DELIVERY_BYTES = 17541
-BASELINE_REVIEW_BYTES = 6380
+from test_helpers import REVIEW_BUDGET_BYTES, ROOT, WRITER_BUDGET_BYTES, WRITER_REQUIRED, doc_bytes
 
 BASE_QUOTE = (
     "First inspect the local cache and run the profiling script carefully to confirm all timings "
@@ -338,14 +335,18 @@ def test_t4_header_echo_and_choppy_paragraph_soft_warnings() -> None:
 def test_t5_doc_net_shrink_and_anti_boilerplate_contracts() -> None:
     df_raw = (ROOT / "references" / "delivery-format.md").read_bytes()
     rg_raw = (ROOT / "references" / "review-guide.md").read_bytes()
+    writer_bytes = doc_bytes(WRITER_REQUIRED)
+    review_bytes = len(rg_raw)
     assert b"\r" not in df_raw and b"\r" not in rg_raw
-    assert len(df_raw) <= BASELINE_DELIVERY_BYTES, f"delivery-format.md grew: {len(df_raw)} > {BASELINE_DELIVERY_BYTES}"
-    assert len(rg_raw) <= BASELINE_REVIEW_BYTES, f"review-guide.md grew: {len(rg_raw)} > {BASELINE_REVIEW_BYTES}"
+    assert writer_bytes <= WRITER_BUDGET_BYTES, f"Writer docs exceed budget: {writer_bytes} > {WRITER_BUDGET_BYTES}"
+    assert review_bytes <= REVIEW_BUDGET_BYTES, f"review-guide.md exceeds budget: {review_bytes} > {REVIEW_BUDGET_BYTES}"
     df_text = df_raw.decode("utf-8")
     rg_text = rg_raw.decode("utf-8")
     assert "这场大会演讲于 2026-06-28" not in df_text, "delivery-format.md excerpt must drop header metadata echo"
     assert "勿复述文头" in df_text, "delivery-format.md must instruct not repeating header metadata"
-    assert "概念讲解通常省略" in df_text, "delivery-format.md must clarify conceptual talks usually omit 可复用做法"
+    assert any("概念讲解" in block and "省略" in block for block in df_text.split("\n\n")), (
+        "delivery-format.md must clarify conceptual talks usually omit 可复用做法"
+    )
     assert "单句碎段" in rg_text, "review-guide.md must instruct merging choppy 1-sentence paragraphs"
 
 

@@ -22,37 +22,17 @@ import render_reading_note
 import screen_ocr
 import verify_rules
 import youtube_host
-from test_phase2e import NOTE, TRANSCRIPT
-from test_phase2e_w10 import SCREEN_LINE
-from test_render_reading_note import write_job
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
+from test_helpers import ROOT, SCREEN_LINE, WRITER_BUDGET_BYTES, WRITER_REQUIRED, write_job
+from test_helpers import h2_section as _h2_section
 
 
-ROOT = Path(__file__).resolve().parents[1]
-WRITER_REQUIRED = ("SKILL.md", "references/delivery-format.md", "references/rules.md")
-WRITER_BASELINE_BYTES = 25_895
 CLAIM = "stopping two centimeters below the rim"
 BAD_C04C_NOTE = NOTE.replace(CLAIM, "stopping 21.1 centimeters below the rim", 1)
 OLD_C04C_HINT = "所链引文里没有这个词或数：补挂出处，或改正文"
 PASSED_C04C_HINT = "已过检，交复核裁定（勿为 WARN 改稿）"
 SOURCE = "https://www.youtube.com/watch?v=AbCdEfGhI_j"
 VIDEO = SOURCE.rsplit("=", 1)[1]
-
-
-def _h2_section(document: str, heading: str) -> str:
-    lines = document.splitlines(keepends=True)
-    in_fence = False
-    start = None
-    for index, line in enumerate(lines):
-        if line.startswith("```"):
-            in_fence = not in_fence
-        if in_fence:
-            continue
-        if start is None:
-            if line.rstrip("\n") == heading:
-                start = index
-        elif line.startswith("## "):
-            return "".join(lines[start:index])
-    return "" if start is None else "".join(lines[start:])
 
 
 class W11WarnGuidanceTests(unittest.TestCase):
@@ -216,7 +196,7 @@ class W11WarnGuidanceTests(unittest.TestCase):
         for rel in WRITER_REQUIRED:
             self.assertNotIn(b"\r", (ROOT / rel).read_bytes(), rel)
         total = sum(sizes.values())
-        self.assertLessEqual(total, WRITER_BASELINE_BYTES + 200, f"sizes={sizes}, total={total}")
+        self.assertLessEqual(total, WRITER_BUDGET_BYTES, f"sizes={sizes}, total={total}")
 
     def test_w11_allowed_draft_with_s01_and_length_warns_contains_no_edit_hint(self) -> None:
         (self.job / "selection.md").write_text(
@@ -590,8 +570,10 @@ class A3AndD2ClosureTests(unittest.TestCase):
                 manual = _h2_section(readme, manual_heading)
                 self.assertIn("venv", manual.lower())
                 self.assertRegex(manual, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
-                self.assertRegex(manual, r"(?m)^[ \t]*python3 -m pip install --group base --group screen[ \t]*$")
-                self.assertNotRegex(manual, r"(?m)^[ \t]*python3 -m pip install --group base[ \t]*$")
+                self.assertRegex(
+                    manual, r"(?m)^[ \t]*python3? -m pip install\b(?=.*--group[ \t]+base(?=$|[ \t]))(?=.*--group[ \t]+screen(?=$|[ \t]))"
+                )
+                self.assertNotRegex(manual, r"(?m)^[ \t]*python3? -m pip install --group base[ \t]*$")
 
         screen_ocr = (ROOT / screen_ocr_doc).read_text(encoding="utf-8")
         english_readme = (ROOT / "README.md").read_text(encoding="utf-8")

@@ -4,108 +4,12 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
-import subprocess
-import tempfile
 import unittest
-from contextlib import nullcontext
-from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
 
-import screen_ocr
-
-from test_phase2e_media_fixture import (
-    FULL_SIZE, HALF_SIZE, OCRPackages, frame_data, frame_png, ocr_result, transform_frame,
+from test_media_fixtures import (
+    FIXTURES, TRUSTED, UNCERTAIN, FrameCommands, ocr_result, screen_output,
 )
-
-
-FIXTURES = Path(__file__).resolve().parents[1] / "evals" / "fixtures" / "phase2e" / "first-acceptance"
-TRUSTED = "[画面] "
-UNCERTAIN = "[画面?] "
-
-
-class FrameCommands:
-    """Provide timed frames at the FFmpeg boundary, with optional OCR replay."""
-
-    def __init__(
-        self, seconds: int, *, ocr_passes: tuple[SimpleNamespace, SimpleNamespace] | None = None,
-        image: Path | None = None, extra_frames: dict[int, tuple[SimpleNamespace, SimpleNamespace]] | None = None,
-        duration: int | None = None,
-    ):
-        self.seconds = seconds
-        self.image = image
-        self.duration = duration
-        replay = {} if ocr_passes is None else {seconds: ocr_passes, **(extra_frames or {})}
-        self.replay = sorted(replay.items())
-        self.ocr_packages = OCRPackages(self.recognize, [])
-        self.run_real = subprocess.run
-        self.find_real = shutil.which
-
-    def recognize(self, image, **kwargs):
-        marker, size = frame_data(image)
-        _, (original, half) = self.replay[marker - 1]
-        if size == FULL_SIZE:
-            return original
-        if size == HALF_SIZE:
-            return half
-        raise AssertionError(f"unexpected OCR dimensions: {size}")
-
-    def which(self, command, *args, **kwargs):
-        if self.replay and command == "ffmpeg":
-            return command
-        return self.find_real(command, *args, **kwargs)
-
-    def run(self, command, *args, **kwargs):
-        tool = Path(command[0]).stem.lower()
-        stdout = stderr = ""
-        if tool == "fixture-download":
-            output = command[command.index("-o") + 1].replace("%(ext)s", "mp4")
-            Path(output).touch()
-        elif tool == "ffmpeg" and "-i" in command and Path(command[command.index("-i") + 1]).suffix == ".mp4":
-            target = command[-1]
-            if self.duration is not None:
-                hours, remaining = divmod(self.duration, 3600)
-                minutes, seconds = divmod(remaining, 60)
-                stderr = f"Duration: {hours:02d}:{minutes:02d}:{seconds:02d}.00\n"
-            timestamps = [seconds for seconds, _ in self.replay] if self.replay else [self.seconds]
-            for index, seconds in enumerate(timestamps, 1):
-                frame = Path(re.sub(r"%0?(\d*)d", lambda match: str(index).zfill(int(match[1] or 0)), target))
-                if self.image is None:
-                    frame.write_bytes(frame_png(index))
-                else:
-                    shutil.copyfile(self.image, frame)
-                stderr += f"[Parsed_showinfo_0 @ fixture] n: {index - 1} pts: {seconds} pts_time:{seconds} pos: 0\n"
-        elif self.replay and tool == "ffmpeg":
-            if "-version" in command or "--version" in command:
-                stdout = "ffmpeg fixture\n"
-            else:
-                source = Path(command[command.index("-i") + 1])
-                filters = command[command.index("-vf") + 1]
-                transform_frame(source, Path(command[-1]), filters)
-        else:
-            return self.run_real(command, *args, **kwargs)
-        return subprocess.CompletedProcess(command, 0, stdout, stderr)
-
-
-def screen_output(mode: str, commands: FrameCommands) -> tuple[list[str], dict]:
-    with (
-        tempfile.TemporaryDirectory() as temp,
-        patch.dict(os.environ, {"TFV_SLIDE_CROP": ""}),
-        commands.ocr_packages.installed() if commands.replay else nullcontext(),
-        patch("shutil.which", commands.which),
-        patch("subprocess.run", commands.run),
-    ):
-        staged = Path(temp)
-        status = screen_ocr.extract(
-            staged, mode, "https://example.invalid/video", ["fixture-download"],
-            commands.duration or (240 if mode == "nameplate" else 800), lambda: [],
-        )
-        path = staged / "screen.txt"
-        rows = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-        print(f"screen_ocr: {status}")
-        print("screen.txt:", *rows, sep="\n")
-    return rows, status
 
 
 class OCRReplayTests(unittest.TestCase):

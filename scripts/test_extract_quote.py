@@ -12,7 +12,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import test_phase2e
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
+from test_helpers import FIXTURES, with_screen
 import verify_rules
 
 
@@ -202,22 +203,22 @@ class ScreenQuoteTests(unittest.TestCase):
             "[01:37][画面] 完成复核。",
             "",
         ))
-        (self.job / "transcript.txt").write_text(test_phase2e.TRANSCRIPT, encoding="utf-8")
+        (self.job / "transcript.txt").write_text(TRANSCRIPT, encoding="utf-8")
         (self.job / "selection.md").write_bytes(
-            (test_phase2e.FIXTURES / "usable_selection.md").read_bytes()
+            (FIXTURES / "usable_selection.md").read_bytes()
         )
         note_path = self.job / "note.md"
         for mode in ("slides", "nameplate"):
             for flag_last in (False, True):
                 with self.subTest(mode=mode, flag_last=flag_last):
                     self.write_screen(source, mode=mode)
-                    note_path.write_text(test_phase2e.NOTE, encoding="utf-8")
+                    note_path.write_text(NOTE, encoding="utf-8")
                     result = self.extract("01:35", "01:37", flag_last=flag_last)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(result.stdout, f"> {start_line}\n> {inside_line}\n")
 
-                    note = test_phase2e.with_screen(
-                        test_phase2e.NOTE, "画面记录材料齐全，并列出排水孔作为复核项目。 ⏱ 01:35 ⏱ 01:36",
+                    note = with_screen(
+                        NOTE, "画面记录材料齐全，并列出排水孔作为复核项目。 ⏱ 01:35 ⏱ 01:36",
                     )
                     note_path.write_text(note + result.stdout, encoding="utf-8")
                     verified = subprocess.run(

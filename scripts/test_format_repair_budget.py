@@ -12,14 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_phase2e import NOTE, TRANSCRIPT
-
-
-ROOT = Path(__file__).resolve().parents[1]
-SCREEN_LINE = "[01:44][画面] mattpocock/skills"
-SCREEN_NOTE = NOTE.replace(
-    "## 翻车或别用\n", "画面给出了仓库路径。 ⏱ 01:44\n\n## 翻车或别用\n", 1,
-) + f"> {SCREEN_LINE}\n"
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
+from test_helpers import ROOT, SCREEN_LINE, SCREEN_NOTE
 
 
 class SubmissionFormatTests(unittest.TestCase):
