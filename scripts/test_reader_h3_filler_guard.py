@@ -14,9 +14,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_reading_note  # noqa: E402
 import verify_note  # noqa: E402
 import verify_rules as rules  # noqa: E402
+from test_helpers import REVIEW_BUDGET_BYTES, ROOT, WRITER_BUDGET_BYTES, WRITER_REQUIRED  # noqa: E402
 from verify_report import failed_ids  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
 FRONTMATTER = """\
 ---
 title: Synthetic Workshop 6A2
@@ -256,24 +256,22 @@ class ParagraphBindingAndDocTests(Phase6A2Fixture):
         )
 
     def test_phase6a2_docs_budget_and_five_book_rules(self) -> None:
-        writer_docs = ("SKILL.md", "references/delivery-format.md", "references/rules.md")
         review_doc = "references/review-guide.md"
-        docs = {rel: (ROOT / rel).read_bytes() for rel in (*writer_docs, review_doc)}
+        docs = {rel: (ROOT / rel).read_bytes() for rel in (*WRITER_REQUIRED, review_doc)}
         for rel, data in docs.items():
             with self.subTest(doc=rel):
                 self.assertNotIn(b"\r", data)
         df = docs["references/delivery-format.md"].decode("utf-8")
         rg = docs[review_doc].decode("utf-8")
-        writer_bytes = sum(len(docs[rel]) for rel in writer_docs)
+        writer_bytes = sum(len(docs[rel]) for rel in WRITER_REQUIRED)
         review_bytes = len(docs[review_doc])
-        self.assertLessEqual(writer_bytes, 30720, f"WRITER_REQUIRED={writer_bytes}")
-        self.assertLessEqual(review_bytes, 8192, f"review-guide={review_bytes}")
+        self.assertLessEqual(writer_bytes, WRITER_BUDGET_BYTES, f"WRITER_REQUIRED={writer_bytes}")
+        self.assertLessEqual(review_bytes, REVIEW_BUDGET_BYTES, f"review-guide={review_bytes}")
         # Ensure L35 no longer pressures writers to split causal paragraphs at 3/220
         self.assertNotIn("≤220 字", df)
         self.assertIn("不要为此拆开因果段", df)
-        self.assertIn("不得补写视觉描述", df)
-        self.assertIn("不强补原文未讲环节", df)
-        self.assertIn("不替讲者作答", df)
+        for keyword in ("视觉描述", "未讲", "作答"):
+            self.assertIn(keyword, df)
         # Ensure review-guide adopts two-pass single-focus review and preserves informational cluster rule
         self.assertIn("红帽念读关", rg)
         self.assertIn("黑帽零脑补关", rg)

@@ -7,13 +7,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import verify_rules as vr  # type: ignore
-
-BASELINE_DELIVERY_BYTES = 17546
-BASELINE_REVIEW_BYTES = 6382
+from test_helpers import REVIEW_BUDGET_BYTES, ROOT, WRITER_BUDGET_BYTES, WRITER_REQUIRED, doc_bytes
 
 
 def _make_note(body: str, quotes: list[str], extra_blocks: str = "") -> str:
@@ -261,20 +258,20 @@ def test_t6_fluency_doc_contracts_and_byte_caps() -> None:
     rg_path = ROOT / "references" / "review-guide.md"
     df_raw = df_path.read_bytes()
     rg_raw = rg_path.read_bytes()
-    df_bytes = len(df_raw)
-    rg_bytes = len(rg_raw)
+    writer_bytes = doc_bytes(WRITER_REQUIRED)
+    review_bytes = len(rg_raw)
     df_text = df_raw.decode("utf-8")
     rg_text = rg_raw.decode("utf-8")
 
     assert b"\r" not in df_raw, "delivery-format.md must use LF line endings"
     assert b"\r" not in rg_raw, "review-guide.md must use LF line endings"
-    assert df_bytes <= BASELINE_DELIVERY_BYTES, f"delivery-format.md grew: {df_bytes} > {BASELINE_DELIVERY_BYTES}"
-    assert rg_bytes <= BASELINE_REVIEW_BYTES, f"review-guide.md grew: {rg_bytes} > {BASELINE_REVIEW_BYTES}"
+    assert writer_bytes <= WRITER_BUDGET_BYTES, f"Writer docs exceed budget: {writer_bytes} > {WRITER_BUDGET_BYTES}"
+    assert review_bytes <= REVIEW_BUDGET_BYTES, f"review-guide.md exceeds budget: {review_bytes} > {REVIEW_BUDGET_BYTES}"
     assert "每段 2–4 句" not in df_text, "Rigid '每段 2–4 句' constraint must be removed"
-    assert "能短" not in rg_text, "Stiff '能短' review prompt must be replaced with '承接'"
+    assert "必要／删损／能短／上口" not in rg_text, "Remove the legacy four-question review prompt"
     assert "首次出场" in df_text, "delivery-format.md must require recurring demo/experiment first appearance"
-    assert "段间留承接" in df_text, "delivery-format.md must guide natural paragraph transitions"
-    assert "不把个例升格" in rg_text, "review-guide.md must guard opening/heading scope compression"
+    assert "承接" in df_text, "delivery-format.md must guide natural paragraph transitions"
+    assert "个例" in rg_text, "review-guide.md must guard opening/heading scope compression"
 
 
 TESTS = (

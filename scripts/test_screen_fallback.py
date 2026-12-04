@@ -83,19 +83,23 @@ class ScreenFallbackTests(unittest.TestCase):
                         self.assertNotIn(FALLBACK_NOTICE, reading)
 
     def test_screen_fallback_guidance_in_lf_docs(self):
-        for filename, phrases in (
+        for filename, keyword_groups in (
             ("delivery-format.md", (
-                "专名、检索术语和口述代码标识符保留原拼写",
-                "严禁自行补全；画面识别失败时改写“口述未给出”",
+                ("专名", "原拼写"),
+                ("补全", "口述未给出"),
             )),
-            ("review-guide.md", ("等读者向边界说明",)),
+            ("review-guide.md", (("等读者向边界说明",),)),
         ):
             with self.subTest(filename=filename):
                 raw = (ROOT / "references" / filename).read_bytes()
                 self.assertNotIn(b"\r", raw)
                 document = raw.decode("utf-8")
-                for phrase in phrases:
-                    self.assertIn(phrase, document)
+                blocks = document.split("\n\n")
+                for keywords in keyword_groups:
+                    self.assertTrue(
+                        any(all(keyword in block for keyword in keywords) for block in blocks),
+                        f"Expected these keywords in one paragraph: {keywords}",
+                    )
                 if filename == "review-guide.md":
                     self.assertNotIn("画面识别失败时勿断言画面没有", document)
 

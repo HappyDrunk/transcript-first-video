@@ -23,8 +23,8 @@ import render_reading_note
 import setup as skill_setup
 import youtube_host
 from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
+from test_helpers import ROOT, WRITER_BUDGET_BYTES, WRITER_REQUIRED
 
-ROOT = Path(__file__).resolve().parents[1]
 BASE_PYTHON = getattr(sys, "_base_executable", sys.executable)
 WARNING_NOTE = NOTE.replace("stopping two centimeters", "stopping 21.1 centimeters", 1)
 FAST_NOTICE = "快读模式（已过机械核验，未做独立复核）"
@@ -372,9 +372,8 @@ class InstallationTests(unittest.TestCase):
         self.assertIs(json.loads(cycled.stdout)["ok"], False)
 
     def test_writer_files_fit_budget_and_use_lf(self):
-        files = ("SKILL.md", "references/delivery-format.md", "references/rules.md")
-        contents = [(ROOT / path).read_bytes() for path in files]
-        self.assertLessEqual(sum(map(len, contents)), 30_720)
+        contents = [(ROOT / path).read_bytes() for path in WRITER_REQUIRED]
+        self.assertLessEqual(sum(map(len, contents)), WRITER_BUDGET_BYTES)
         for content in contents:
             self.assertNotIn(b"\r", content)
         self.assertIn("scripts/setup.py", install_check.FALLBACK_FILES)
