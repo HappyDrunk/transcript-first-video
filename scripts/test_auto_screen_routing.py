@@ -25,7 +25,7 @@ import screen_ocr
 import verify_note
 import verify_rules
 import youtube_host
-from test_phase2e_w10 import ROOT, SCREEN_LINE, SCREEN_NOTE, TRANSCRIPT
+from test_helpers import EN_TRANSCRIPT as TRANSCRIPT, ROOT, SCREEN_LINE, SCREEN_NOTE
 
 
 MODE = "TFV_SCREEN_MODE"

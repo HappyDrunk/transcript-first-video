@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from test_phase2e import NOTE, TRANSCRIPT
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
 import render_reading_note
 
 

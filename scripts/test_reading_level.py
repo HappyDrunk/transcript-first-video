@@ -17,7 +17,7 @@ import knowledge_note
 import render_reading_note
 import verify_note
 import verify_rules
-from test_render_reading_note import FRONTMATTER, NOTE, ROOT, write_job
+from test_helpers import FRONTMATTER, READING_NOTE as NOTE, ROOT, write_job
 
 
 PLAIN_H2 = "## 今天立刻动手一步"

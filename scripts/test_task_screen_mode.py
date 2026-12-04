@@ -12,7 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_phase2e_w10 import NOTE, ROOT, SCREEN_LINE, SCREEN_NOTE, TRANSCRIPT
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
+from test_helpers import ROOT, SCREEN_LINE, SCREEN_NOTE
 
 
 ENV_KEY = "TFV_SCREEN_MODE"

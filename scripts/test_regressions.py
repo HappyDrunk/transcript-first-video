@@ -19,7 +19,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import coverage_check  # noqa: E402
 import verify_note  # noqa: E402
 import youtube_host  # noqa: E402
-from test_coverage_check import _article, _selection, _transcript, _write_job  # noqa: E402
+from test_helpers import (  # noqa: E402
+    article as _article,
+    selection as _selection,
+    transcript as _transcript,
+    write_coverage_job as _write_job,
+)
 from verify_report import failed_ids  # noqa: E402
 
 

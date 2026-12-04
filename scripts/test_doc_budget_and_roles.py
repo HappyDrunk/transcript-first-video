@@ -13,30 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import install_check
 import verify_rules
-
-ROOT = Path(__file__).resolve().parents[1]
-WRITER_REQUIRED = ("SKILL.md", "references/delivery-format.md", "references/rules.md")
-
-
-def read_text(relative):
-    return (ROOT / relative).read_text(encoding="utf-8")
-
-
-def h2_section(document, heading):
-    lines = document.splitlines(keepends=True)
-    in_fence = False
-    start = None
-    for index, line in enumerate(lines):
-        if line.startswith("```"):
-            in_fence = not in_fence
-        if in_fence:
-            continue
-        if start is None:
-            if line.rstrip("\n") == heading:
-                start = index
-        elif line.startswith("## "):
-            return "".join(lines[start:index])
-    return "" if start is None else "".join(lines[start:])
+from test_helpers import (
+    REVIEW_BUDGET_BYTES, ROOT, WRITER_BUDGET_BYTES, WRITER_REQUIRED, h2_section, read_text,
+)
 
 
 class DocWeightTests(unittest.TestCase):
@@ -49,7 +28,7 @@ class DocWeightTests(unittest.TestCase):
             sizes[relative] = len(raw)
         total = sum(sizes.values())
         details = ", ".join(f"{name}={size}" for name, size in sizes.items())
-        self.assertLessEqual(total, 30_720, f"{details}; total={total}")
+        self.assertLessEqual(total, WRITER_BUDGET_BYTES, f"{details}; total={total}")
 
     def test_review_guide_exists_lf_and_within_8kb_cap(self):
         path = ROOT / "references/review-guide.md"
@@ -57,7 +36,7 @@ class DocWeightTests(unittest.TestCase):
         raw = path.read_bytes()
         self.assertNotIn(b"\r", raw)
         document = raw.decode("utf-8")
-        self.assertLessEqual(len(raw), 8_192)
+        self.assertLessEqual(len(raw), REVIEW_BUDGET_BYTES)
         for heading in ("## Independent semantic review", "### 独立复核回执与计轮", "### C04c 告警裁定"):
             self.assertIn(heading, document)
 

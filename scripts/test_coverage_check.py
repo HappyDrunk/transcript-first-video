@@ -15,73 +15,15 @@ from unittest.mock import patch
 
 import coverage_check as cov
 import verify_note
+from test_helpers import ARCS, DURATION, FRONT, NO_ADDITIONAL_CASE, ROOT
+from test_helpers import (
+    article as _article,
+    clock as _clock,
+    selection as _selection,
+    transcript as _transcript,
+    write_coverage_job as _write_job,
+)
 from verify_report import ADVERSARIAL, check_sample, failed_ids
-
-ROOT = Path(__file__).resolve().parents[1]
-ARCS = [
-    (30, "Export the overnight file before the standup meeting starts today."),
-    (90, "Name the owner of that file before anyone else opens the folder."),
-    (150, "Keep one backup copy on the side desk and do not mail the original."),
-    (330, "Delete the duplicate tab before the email goes to the whole team."),
-    (420, "Stop adding columns once the sheet already answers the question."),
-    (630, "Stop the feed when the soil stayed wet for three full days."),
-    (720, "Mark the pot that stayed wet so the next watering skips it."),
-    (930, "Write the limit down before the next person opens the shared board."),
-    (1020, "Read the limit aloud once before the group leaves the room."),
-    (1140, "Close the board only after the limit is written where people look."),
-]
-DURATION = 1200
-NO_ADDITIONAL_CASE = "本节没有补充中间部分之外的情况。"
-FRONT = """---
-title: 合成示例
-source: https://example.invalid/videos/fixture
-channel: 合成课堂
-published: 2026-01-01
-type: {kind}
-caption_kind: manual
-skill_version: fixture
-transcript_path: {path}
-tags: [video-note]
----"""
-
-
-def _clock(stamp: int) -> str:
-    return f"{stamp // 60:02d}:{stamp % 60:02d}"
-
-
-def _transcript(rows: list[tuple[int, str]]) -> str:
-    return "".join(f"[{_clock(stamp)}] {speech}\n" for stamp, speech in rows)
-
-
-def _selection(duration: int, boundaries: list[int], omitted_from: int | None = None) -> str:
-    return "".join(
-        f"{_clock(start)}–{_clock(end)} | 内容 | "
-        f"{'略' if omitted_from is not None and start >= omitted_from else '留'} | 供核对素材取舍\n"
-        for start, end in zip(boundaries, [*boundaries[1:], duration], strict=True)
-    )
-
-
-def _article(
-    middle: str,
-    rows: list[tuple[int, str]],
-    *,
-    kind: str = "讲座",
-    lead: str = "先检查方法，再记录结果。",
-    action: str = "检查状态后写下结果。（改写讲者做法） ⏱ 00:30",
-    omitted: str = "无",
-    path: str = "transcript.txt",
-) -> str:
-    evidence = "".join(f"> [{_clock(stamp)}] {speech}\n" for stamp, speech in rows)
-    return (
-        f"{FRONT.format(kind=kind, path=path)}\n\n"
-        f"## 先记住一句话\n\n{lead}\n\n"
-        "## 这场在谈什么、谁\n\n讲者介绍操作顺序。\n\n"
-        f"{middle.rstrip()}\n\n"
-        f"## 可复用做法\n\n{NO_ADDITIONAL_CASE}\n\n"
-        f"## 翻车或别用\n\n{NO_ADDITIONAL_CASE}\n\n"
-        f"## 今天立刻动手一步\n\n{action}\n\n"
-        f"本文略去｜{omitted}\n\n## 原文依据\n{evidence}"
-    )
 
 
 def _arc_note(rows: list[tuple[int, str]], *, omitted: str = "无") -> str:
@@ -90,21 +32,6 @@ def _arc_note(rows: list[tuple[int, str]], *, omitted: str = "无") -> str:
     )
     action = f"{rows[0][1]} ⏱ {_clock(rows[0][0])}"
     return _article(middle, rows, action=action, omitted=omitted)
-
-
-def _write_job(
-    job: Path, note: str, transcript: str, selection: str | None, duration: int | None,
-) -> Path:
-    job.mkdir(parents=True)
-    (job / "transcript.txt").write_text(transcript, encoding="utf-8")
-    (job / "note.md").write_text(note, encoding="utf-8")
-    (job / "status.json").write_text(
-        json.dumps({"status": "transcript_ready", "expected_lang": "en", "duration_seconds": duration}),
-        encoding="utf-8",
-    )
-    if selection is not None:
-        (job / "selection.md").write_text(selection, encoding="utf-8")
-    return job
 
 
 def _check_note(job: Path) -> dict:

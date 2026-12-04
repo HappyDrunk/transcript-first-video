@@ -14,6 +14,7 @@ from pathlib import Path
 import render_reading_note
 import verify_note
 import verify_rules as rules
+from test_helpers import REVIEW_BUDGET_BYTES, WRITER_BUDGET_BYTES, WRITER_REQUIRED, doc_bytes, read_text
 from verify_report import failed_ids
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -875,16 +876,13 @@ class ReviewRound1RegressionTests(ReaderFixture):
                 self.assertEqual(st_ab["repair_rounds"], idx, (idx, st_ab))
 
     def test_r2_doc_size_caps_and_required_rules(self) -> None:
-        root = SCRIPTS.parent
-        writer_bytes = sum(
-            (root / rel).stat().st_size
-            for rel in ("SKILL.md", "references/delivery-format.md", "references/rules.md")
-        )
-        review_bytes = (root / "references/review-guide.md").stat().st_size
-        self.assertLessEqual(writer_bytes, 30720, f"WRITER_REQUIRED too large: {writer_bytes}")
-        self.assertLessEqual(review_bytes, 8192, f"review-guide.md too large: {review_bytes}")
-        df = (root / "references/delivery-format.md").read_text(encoding="utf-8")
-        rg = (root / "references/review-guide.md").read_text(encoding="utf-8")
+        review_doc = "references/review-guide.md"
+        writer_bytes = doc_bytes(WRITER_REQUIRED)
+        review_bytes = doc_bytes((review_doc,))
+        self.assertLessEqual(writer_bytes, WRITER_BUDGET_BYTES, f"WRITER_REQUIRED too large: {writer_bytes}")
+        self.assertLessEqual(review_bytes, REVIEW_BUDGET_BYTES, f"review-guide.md too large: {review_bytes}")
+        df = read_text("references/delivery-format.md")
+        rg = read_text(review_doc)
         for needle in ("短释", "人名转写", "因果", "中文（English）"):
             self.assertIn(needle, df)
         for needle in ("版本冲突", "±30", "标签"):

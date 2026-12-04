@@ -24,17 +24,13 @@ import verify_note
 import verify_report
 import youtube_host
 
-from test_phase2e_media_fixture import MediaTools, OCR_VERSIONS
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
+from test_helpers import FIXTURES, ROOT, with_screen
+from test_media_fixtures import MediaTools, OCR_VERSIONS
 
 
-ROOT = Path(__file__).resolve().parents[1]
-FIXTURES = ROOT / "evals" / "fixtures"
 MODE = "TFV_SCREEN_MODE"
 VIDEO_ID = "gardenfilm1"
-TRANSCRIPT = (FIXTURES / "usable_en_timed_transcript.txt").read_text(encoding="utf-8")
-NOTE = (FIXTURES / "usable_en_note.md").read_text(encoding="utf-8").replace(
-    "evals/fixtures/usable_en_timed_transcript.txt", "transcript.txt"
-)
 RULE_IDS = ["R01", "R04", "R05", "R13", "R15", "C04a", "C04b", "C04c", "C04d"]
 HINT = "标明来自画面的内容由机器识别，可能有误差"
 
@@ -97,11 +93,6 @@ def fingerprint(value: tuple[int, str, str], job: Path) -> str:
         code = 2
     encoded = json.dumps([code, payload, stderr], ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
-
-
-def with_screen(note: str, claim: str, *quotes: str) -> str:
-    note = note.replace("## 翻车或别用\n", f"{claim}\n\n## 翻车或别用\n", 1)
-    return note + "".join(f"> {line}\n" for line in quotes)
 
 
 class Phase2ETests(unittest.TestCase):

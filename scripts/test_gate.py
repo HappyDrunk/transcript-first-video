@@ -22,7 +22,7 @@ import verify_note  # noqa: E402
 import verify_rules  # noqa: E402
 import x_host  # noqa: E402
 import youtube_host  # noqa: E402
-from test_coverage_check import FRONT, _article  # noqa: E402
+from test_helpers import FRONT, article as _article  # noqa: E402
 from verify_report import failed_ids  # noqa: E402
 
 os.chdir(ROOT)

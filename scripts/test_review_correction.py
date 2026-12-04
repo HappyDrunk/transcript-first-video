@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_phase2e import NOTE, TRANSCRIPT
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
 
 
 ROOT = Path(__file__).resolve().parents[1]

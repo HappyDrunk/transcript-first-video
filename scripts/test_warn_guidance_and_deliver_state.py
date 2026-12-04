@@ -22,13 +22,10 @@ import render_reading_note
 import screen_ocr
 import verify_rules
 import youtube_host
-from test_phase2e import NOTE, TRANSCRIPT
-from test_phase2e_w10 import SCREEN_LINE
-from test_render_reading_note import write_job
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
+from test_helpers import ROOT, SCREEN_LINE, WRITER_REQUIRED, h2_section as _h2_section, write_job
 
 
-ROOT = Path(__file__).resolve().parents[1]
-WRITER_REQUIRED = ("SKILL.md", "references/delivery-format.md", "references/rules.md")
 WRITER_BASELINE_BYTES = 25_895
 CLAIM = "stopping two centimeters below the rim"
 BAD_C04C_NOTE = NOTE.replace(CLAIM, "stopping 21.1 centimeters below the rim", 1)
@@ -36,23 +33,6 @@ OLD_C04C_HINT = "所链引文里没有这个词或数：补挂出处，或改正
 PASSED_C04C_HINT = "已过检，交复核裁定（勿为 WARN 改稿）"
 SOURCE = "https://www.youtube.com/watch?v=AbCdEfGhI_j"
 VIDEO = SOURCE.rsplit("=", 1)[1]
-
-
-def _h2_section(document: str, heading: str) -> str:
-    lines = document.splitlines(keepends=True)
-    in_fence = False
-    start = None
-    for index, line in enumerate(lines):
-        if line.startswith("```"):
-            in_fence = not in_fence
-        if in_fence:
-            continue
-        if start is None:
-            if line.rstrip("\n") == heading:
-                start = index
-        elif line.startswith("## "):
-            return "".join(lines[start:index])
-    return "" if start is None else "".join(lines[start:])
 
 
 class W11WarnGuidanceTests(unittest.TestCase):

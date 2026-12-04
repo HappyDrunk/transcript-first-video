@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import c04c_review  # noqa: E402
 import quality_gate  # noqa: E402
 import verify_rules as rules  # noqa: E402
-from test_phase2e import NOTE, TRANSCRIPT  # noqa: E402
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]

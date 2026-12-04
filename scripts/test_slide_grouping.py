@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 import screen_ocr
 import verify_report
-from test_phase2e_media_fixture import frame_data, frame_png
+from test_media_fixtures import frame_data, frame_png
 
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -12,97 +12,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from test_helpers import FRONTMATTER, ROOT, SELECTION, write_job
+from test_helpers import READING_NOTE as NOTE, READING_TRANSCRIPT as TRANSCRIPT
 
-ROOT = Path(__file__).resolve().parents[1]
-FRONTMATTER = """\
----
-title: 整理种子盒
-source: https://example.invalid/videos/seed-box
-channel: 合成园艺课堂
-published: 2026-04-08
-type: 访谈
-caption_kind: auto
-skill_version: fixture
-transcript_path: transcript.txt
-tags: [video-note]
----
-"""
-QUOTES = (
-    ("00:20", "Write the planting month on the outside of each seed pouches envelope before putting it away."),
-    ("16:10", "Open the storage drawer at 08:30 and move the damp envelopes to a dry shelf before sorting."),
-    ("34:25", "Put the envelopes with faded labels on a separate tray so nobody has to guess what they contain."),
-    ("01:00:07", "Leave enough room between the dividers to pull out a packet without disturbing the row behind it."),
-)
-TRANSCRIPT = (
-    "[00:00] Thank you for helping me find the entrance to the building this morning.\n"
-    + "".join(f"[{stamp}] {speech}\n" for stamp, speech in QUOTES)
-    + "[01:00:25] The coffee table outside the meeting room is open to everyone after the recording.\n"
-)
-SELECTION = """\
-00:00–00:20 | 开场问候 | 略 | 和种子保存无关
-00:20–16:10 | 标注月份 | 留 | 可以按种植时间找出信封
-16:10–34:25 | 处理潮气 | 留 | 先把潮信封移开再分拣
-34:25–01:00:07 | 隔离褪色标签 | 留 | 分开放就不用猜信封内容
-01:00:07–01:00:25 | 留出间距 | 留 | 取走一包不会碰倒后排
-01:00:25–01:01:00 | 会后提醒 | 略 | 茶水位置与保存方法无关
-"""
-NOTE = FRONTMATTER + """
-## 先记住一句话
 
-收好种子前，先写清月份，把发潮的信封另放。
-
-## 这场在谈什么、谁
-
-合成园艺课堂在 2026-04-08 聊怎样收种子，适合家里已经有种子盒的人。
-
-## 话题
-
-### 先做标记 ⏱ 00:20
-
-讲者会在信封外面  写下播种月份，免得打开信封才知道要找什么。
-收起来以前先看标签。 ⏱ 00:25
-
-> [!note] 术语：种子袋（seed pouch／seed envelope）
-> 用来收纳种子的纸袋。
-> 外面可以写播种月份。 （Claude 补充，非视频内容）
-
-> [!warning] 字幕更正
-> 字幕写作 `seed pouches`，实为 `seed pouch`。
-> 合成字幕的单复数需更正。
-
-3. 08:30 打开抽屉。  ⏱ 16:15
-7. 把潮信封移到**干燥搁板**，再分拣。 ⏱ 16:10
-
-### 分开放
-
-- 把褪色标签的信封放在单独的托盘里。 ⏱ 34:25
-
-### 取用时留点余量
-
-隔板之间留点空间，抽走种子袋时才不会碰到后排。 ⏱ 01:00:07
-
-## 意见不一致的地方
-
-不适用(文稿中未出现意见分歧)。
-
-## 可复用做法
-
-本节没有补充中间部分之外的情况
-
-把潮信封移到干燥处，等其他信封都分好再处理。 ⏱ 16:10
-
-## 翻车或别用
-
-本节没有补充中间部分之外的情况。
-
-## 今天立刻动手一步
-
-拿出一个信封，在外面写上播种月份。（改写讲者做法） ⏱ 00:20 ⏱ 16:10
-
-本文略去｜开场问候（00:00–00:20）、会后提醒（01:00:25–01:01:00）
-
-## 原文依据
-""" + "".join(f"> [{stamp}] {speech}\n" for stamp, speech in QUOTES)
 EXPECTED_READING = """\
 # 整理种子盒
 合成园艺课堂 · 2026-04-08 · [原视频](https://example.invalid/videos/seed-box)
@@ -131,17 +44,6 @@ EXPECTED_READING = """\
 ---
 没写进来的部分：开场问候（00:00–00:20）、会后提醒（01:00:25–01:01:00）
 """
-
-
-def write_job(job: Path) -> None:
-    job.mkdir()
-    (job / "note.md").write_bytes(NOTE.encode("utf-8"))
-    (job / "transcript.txt").write_bytes(TRANSCRIPT.encode("utf-8"))
-    (job / "selection.md").write_bytes(SELECTION.encode("utf-8"))
-    (job / "status.json").write_text(
-        json.dumps({"status": "transcript_ready", "expected_lang": "en", "duration_seconds": 3660}),
-        encoding="utf-8",
-    )
 
 
 class ReadingNoteTests(unittest.TestCase):

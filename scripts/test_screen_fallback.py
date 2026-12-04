@@ -10,8 +10,7 @@ from pathlib import Path
 
 import verify_note
 from render_reading_note import render_job, render_note
-from test_phase6_render_contract import _make_note
-from test_render_reading_note import ROOT, write_job
+from test_helpers import ROOT, make_reading_note as _make_note, write_job
 from verify_rules import SCREEN_FALLBACK_NOTICE as FALLBACK_NOTICE
 
 

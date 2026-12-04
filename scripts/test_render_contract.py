@@ -14,28 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import render_reading_note  # noqa: E402
 import verify_report  # noqa: E402
-from test_render_reading_note import FRONTMATTER, NOTE, write_job  # noqa: E402
-
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def _make_note(
-    middle: str,
-    *,
-    omission: str | None = "本文略去｜无",
-    evidence: str = "> [00:20] Write the planting month on the outside of each seed pouches envelope before putting it away.\n",
-) -> str:
-    parts = [
-        FRONTMATTER.rstrip("\n"),
-        "## 先记住一句话\n\n先做标记再存放。",
-        "## 这场在谈什么、谁\n\n合成园艺课堂讲解种子收纳。",
-        middle.strip("\n"),
-        "## 今天立刻动手一步\n\n写下播种月份。 ⏱ 00:20",
-    ]
-    if omission is not None:
-        parts.append(omission)
-    parts.append("## 原文依据\n" + evidence)
-    return "\n\n".join(parts)
+from test_helpers import FRONTMATTER, ROOT, write_job  # noqa: E402
+from test_helpers import make_reading_note as _make_note  # noqa: E402
 
 
 class Phase6RendererContractTests(unittest.TestCase):

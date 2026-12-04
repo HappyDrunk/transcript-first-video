@@ -7,7 +7,7 @@ import re
 import unittest
 from pathlib import Path
 
-from test_phase2e_first_acceptance import FrameCommands, TRUSTED, screen_output
+from test_media_fixtures import TRUSTED, FrameCommands, screen_output
 
 
 FIXTURE = (

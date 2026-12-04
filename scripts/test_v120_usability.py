@@ -22,7 +22,7 @@ import install_check
 import render_reading_note
 import setup as skill_setup
 import youtube_host
-from test_phase2e import NOTE, TRANSCRIPT
+from test_helpers import EN_NOTE as NOTE, EN_TRANSCRIPT as TRANSCRIPT
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE_PYTHON = getattr(sys, "_base_executable", sys.executable)
