@@ -60,6 +60,9 @@ python scripts/setup.py
 python scripts/install_check.py --doctor
 ```
 
+`python scripts/setup.py` installs the full set (~434 MB: captions + on-screen OCR, see [docs/screen-ocr.md](docs/screen-ocr.md)).
+For captions only, run `python scripts/setup.py --base-only` (~38 MB); screen OCR stays off until you rerun the full setup.
+
 ### 3. Start reading a video
 
 Paste a YouTube link using your agent’s trigger prompt. On the first run, the agent asks for your language (`中文`, `英文`, or `中英文对照`) and reading depth (`plain` or `concise`), and can save both choices. Ask for **fast mode (`--fast` / 快读)** to skip independent review.

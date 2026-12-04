@@ -21,10 +21,7 @@ PASSWORD = "topsecretpw999"
 AUTH_BASE = f"https://alice:{PASSWORD}@mirror.example"
 BAD_IPV6 = "https://[::1]garbage"
 PUBLIC_AUTH_BASE = "https://u:p@mirror.example"
-SEED = "https://yt.chocolatemoo53.com"
 LISTING_PATH = f"/api/v1/captions/{VIDEO_ID}"
-TRACK_PATH = f"{LISTING_PATH}?label=English"
-VTT = b"WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nA sample caption.\n"
 
 
 def serve_slow_body(server, stop):
@@ -117,37 +114,6 @@ class CaptionMirrorRound3Tests(unittest.TestCase):
             youtube_host.urllib.parse, "urlparse", return_value=permissive_result,
         ):
             self.assertIsNone(youtube_host._valid_mirror_base(BAD_IPV6, require_https=True))
-
-    def test_invalid_discovery_entries_trigger_seed_fallback(self):
-        discovery = [
-            ["bad6", {"api": True, "type": "https", "uri": BAD_IPV6}],
-            ["auth", {"api": True, "type": "https", "uri": PUBLIC_AUTH_BASE}],
-        ]
-        tracks = {"captions": [{"label": "English", "languageCode": "en", "url": TRACK_PATH}]}
-        responses = {
-            youtube_host.INSTANCE_LIST: json.dumps(discovery).encode("utf-8"),
-            SEED + LISTING_PATH: json.dumps(tracks).encode("utf-8"),
-            SEED + TRACK_PATH: VTT,
-        }
-
-        def get(url, **_):
-            self.assertIn(url, responses, f"Unexpected mirror request to {url!r}")
-            return responses[url]
-
-        with (
-            patch.dict(os.environ, {"INVIDIOUS_INSTANCE": ""}),
-            patch.object(youtube_host, "http_get", side_effect=get) as http_get,
-        ):
-            result = youtube_host.fetch_mirror_captions(VIDEO_ID, "en")
-
-        self.assertEqual([call.args[0] for call in http_get.call_args_list], list(responses))
-        self.assertEqual(result["text"], VTT.decode("utf-8"))
-        self.assertEqual(result["mirror_host"], "yt.chocolatemoo53.com")
-        self.assertEqual(result["mirror_layer"], "seed-fallback")
-        self.assertEqual(
-            [(attempt["layer"], attempt["ok"]) for attempt in result["mirror_attempts"]],
-            [("public-list", False), ("seed-fallback", True)],
-        )
 
 
 if __name__ == "__main__":

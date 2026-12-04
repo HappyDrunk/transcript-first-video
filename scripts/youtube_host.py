@@ -48,9 +48,6 @@ import verify_note  # noqa: E402
 import verify_rules  # noqa: E402
 
 USER_AGENT = "Mozilla/5.0 (compatible; transcript-first-video/1.0)"
-INSTANCE_LIST = "https://api.invidious.io/instances.json?sort_by=health"
-# This single built-in seed is a single point of failure used only when public discovery fails or yields no usable hosts.
-SEED_INVIDIOUS_INSTANCES = ("https://yt.chocolatemoo53.com",)
 MIRROR_REQUEST_TIMEOUT = 7
 MIRROR_TOTAL_BUDGET = 30.0
 _VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -546,38 +543,9 @@ def _valid_mirror_base(base: str, *, require_https: bool = False) -> str | None:
         return None
 
 
-def _public_invidious_bases(payload: bytes) -> list[str]:
-    data = json.loads(payload.decode("utf-8", errors="replace"))
-    bases: list[str] = []
-    if not isinstance(data, list):
-        return bases
-    for item in data:
-        if not isinstance(item, list) or len(item) < 2 or not isinstance(item[1], dict):
-            continue
-        meta = item[1]
-        if meta.get("api") is not True:
-            continue
-        if meta.get("type") not in (None, "https"):
-            continue
-        uri = str(meta.get("uri") or "").rstrip("/")
-        if _valid_mirror_base(uri, require_https=True):
-            bases.append(uri)
-        if len(bases) >= 3:
-            break
-    return bases
-
-
-def invidious_bases() -> list[str]:
+def _mirror_opted_in() -> bool:
     raw = os.environ.get("INVIDIOUS_INSTANCE", "").strip()
-    if raw.casefold() == "off":
-        return []
-    if raw:
-        return [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
-    try:
-        payload = http_get(INSTANCE_LIST, limit=1_000_000, timeout=MIRROR_REQUEST_TIMEOUT, accept="application/json")
-        return _public_invidious_bases(payload)
-    except (HostError, ValueError, OSError, RecursionError) as exc:
-        raise HostError(f"could not list public caption mirrors: {redact(str(exc))}") from exc
+    return bool(raw) and raw.casefold() != "off"
 
 
 def _track_lang(track: dict) -> tuple[str | None, bool]:
@@ -628,10 +596,19 @@ def safe_caption_url(base: str, url: str) -> str:
 
 
 def fetch_mirror_captions(video_id: str, expected_lang: str | None) -> dict:
-    deadline = time.monotonic() + MIRROR_TOTAL_BUDGET
     mirror_attempts: list[dict] = []
     raw = os.environ.get("INVIDIOUS_INSTANCE", "").strip()
-    layer = "env" if raw else "public-list"
+    layer = "env"
+
+    def failure(error: str) -> dict:
+        return {"text": None, "error": error, "mirror_layer": layer, "mirror_attempts": mirror_attempts}
+
+    if not _mirror_opted_in():
+        if raw.casefold() == "off":
+            return failure("caption mirror disabled (INVIDIOUS_INSTANCE=off)")
+        return failure("caption mirror is off by default (set INVIDIOUS_INSTANCE to opt in)")
+
+    deadline = time.monotonic() + MIRROR_TOTAL_BUDGET
 
     class BudgetExhausted(HostError):
         pass
@@ -650,28 +627,9 @@ def fetch_mirror_captions(video_id: str, expected_lang: str | None) -> dict:
             "source": "caption-mirror", "layer": layer, "ok": ok, "detail": redact(detail),
         })
 
-    def failure(error: str) -> dict:
-        return {"text": None, "error": error, "mirror_layer": layer, "mirror_attempts": mirror_attempts}
-
-    if raw.casefold() == "off":
-        return failure("caption mirror disabled (INVIDIOUS_INSTANCE=off)")
-    if raw:
-        bases = [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
-        if not bases:
-            record(False, "INVIDIOUS_INSTANCE contains no caption mirror URLs")
-    else:
-        try:
-            bases = _public_invidious_bases(get(INSTANCE_LIST, limit=1_000_000, accept="application/json"))
-            if not bases:
-                raise HostError("public caption mirror list contained no usable HTTPS API hosts")
-        except BudgetExhausted as exc:
-            record(False, str(exc))
-            return failure(str(exc))
-        except (HostError, ValueError, OSError, RecursionError) as exc:
-            record(False, f"could not list public caption mirrors: {exc}")
-            layer = "seed-fallback"
-            bases = SEED_INVIDIOUS_INSTANCES
-            log(f"public caption mirror discovery failed, trying seed-fallback at {_mirror_host(bases[0])} if budget remains")
+    bases = [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
+    if not bases:
+        record(False, "INVIDIOUS_INSTANCE contains no caption mirror URLs")
 
     for base in bases:
         host = "invalid mirror URL"
@@ -1584,7 +1542,7 @@ def run_host(
         else:
             attempts.append({"source": "yt-dlp", "ok": False, "detail": fetched.get("error") or "no captions"})
 
-    if caption is None and os.environ.get("INVIDIOUS_INSTANCE", "").strip().casefold() != "off":
+    if caption is None and _mirror_opted_in():
         log("yt-dlp did not yield captions. Trying caption mirrors.")
         mirrored = fetch_mirror_captions(video_id, expected_lang)
         mirror_attempts = mirrored.get("mirror_attempts")
@@ -1631,8 +1589,9 @@ def run_host(
         if backend == "off" and "ASR is not configured" in block:
             block = (
                 "The YouTube job is not finished because no usable captions were found and ASR is not configured. "
-                "Retry with a working caption mirror in INVIDIOUS_INSTANCE, or set ASR_BACKEND=whisper "
-                "for local transcription or ASR_BACKEND=openai with OPENAI_API_KEY. No note was written."
+                "Set ASR_BACKEND=whisper for local transcription or ASR_BACKEND=openai with OPENAI_API_KEY. "
+                "Caption mirrors are off by default; to opt in, set INVIDIOUS_INSTANCE to a mirror URL you trust. "
+                "No note was written."
             )
         detail = "; ".join(
             f"{item['source']}: {item['detail']}" for item in attempts if not item["ok"]

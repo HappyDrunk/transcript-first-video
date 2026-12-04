@@ -60,6 +60,9 @@ python scripts/setup.py
 python scripts/install_check.py --doctor
 ```
 
+`python scripts/setup.py` 默认安装完整版（约 434 MB，含字幕与画面 OCR，详见 [docs/screen-ocr.md](docs/screen-ocr.md)）；
+仅需字幕可运行 `python scripts/setup.py --base-only`（约 38 MB），后续需要画面 OCR 时再跑完整命令补装。
+
 ### 3. 开始读视频
 
 按表中的话术把 YouTube 链接发给智能体。首次运行时，智能体会询问笔记语言（`中文`、`英文`或`中英文对照`）和阅读深度（`plain` 通俗或 `concise` 精炼），并可保存这两项偏好。想跳过独立复核，可以要求使用**快读模式（`--fast`）**。
