@@ -160,15 +160,20 @@ class DocWeightTests(unittest.TestCase):
             with self.subTest(path=relative):
                 self.assertFalse((ROOT / relative).exists(), relative)
 
-        forbidden = re.compile(r"x_host|FX_TWITTER_API|fxtwitter|x-usable|x_2102748685792596449",
-                               re.IGNORECASE)
+        forbidden = re.compile(
+            r"x_host|FX_TWITTER_API|fxtwitter|x-usable|x_2102748685792596449|\bx_(?:<[^>]+>|\{[^}]+\}|\d{6,})",
+            re.IGNORECASE,
+        )
         paths = [
             *(path for path in (ROOT / "scripts").rglob("*.py")
               if not path.name.startswith("test_")),
+            *(path for path in (ROOT / "scripts").glob("*.sh") if path.is_file()),
             ROOT / "scripts/README.md",
-            *(path for directory in ("references", "docs", "evals/results")
+            *(path for directory in ("references", "docs", "evals/results", ".github")
               for path in (ROOT / directory).rglob("*") if path.is_file()),
             *(path for path in ROOT.glob("*.md") if path.name != "CHANGELOG.md"),
+            ROOT / "pyproject.toml",
+            *(path for path in ROOT.glob("requirements*.txt") if path.is_file()),
         ]
         failures = []
         for path in sorted(paths):
