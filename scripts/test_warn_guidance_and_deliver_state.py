@@ -571,7 +571,7 @@ class A3AndD2ClosureTests(unittest.TestCase):
                 self.assertIn("venv", manual.lower())
                 self.assertRegex(manual, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
                 self.assertRegex(
-                    manual, r"(?m)^[ \t]*python3? -m pip install\b(?=.*--group base\b)(?=.*--group screen\b)"
+                    manual, r"(?m)^[ \t]*python3? -m pip install\b(?=.*--group[ \t]+base(?=$|[ \t]))(?=.*--group[ \t]+screen(?=$|[ \t]))"
                 )
                 self.assertNotRegex(manual, r"(?m)^[ \t]*python3? -m pip install --group base[ \t]*$")
 

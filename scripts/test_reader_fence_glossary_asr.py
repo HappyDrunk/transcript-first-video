@@ -397,7 +397,7 @@ class DocumentationTests(unittest.TestCase):
         })
         self.assertRegex(
             delivery,
-            r"(?i)原文出入(?:[^。！？.!?\n]|\n(?=[ \t]*\S))*?(?:代码块|围栏|fenced code)",
+            r"(?i)原文出入(?:[^。！？.!?\n]|\n(?![ \t]*(?:[-*+#]|\d+\.\s|$)))*?(?:代码块|围栏|fenced code)",
             "Expected 原文出入 before the code fence in the same sentence.",
         )
 
