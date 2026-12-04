@@ -12,7 +12,6 @@ import ssl
 import sys
 import tempfile
 import time
-import tokenize
 import unittest
 from unittest.mock import patch
 import urllib.request
@@ -25,13 +24,9 @@ import youtube_host
 
 VIDEO_ID = "AbCdEf12345"
 SOURCE = f"https://www.youtube.com/watch?v={VIDEO_ID}"
-SEED = "https://yt.chocolatemoo53.com"
+MIRROR = "https://mirror.example"
 CAPTIONS_PATH = f"/api/v1/captions/{VIDEO_ID}"
 TRACK_PATH = f"{CAPTIONS_PATH}?label=English"
-TLS_ERROR = (
-    "caption request failed: [SSL: UNEXPECTED_EOF_WHILE_READING] "
-    "EOF occurred in violation of protocol"
-)
 TRACK_LIST = json.dumps({"captions": [{
     "label": "English (auto-generated)",
     "languageCode": "en",
@@ -65,7 +60,7 @@ class CaptionMirrorTests(unittest.TestCase):
         self.urlopen = self.enterContext(patch.object(
             urllib.request, "urlopen", side_effect=AssertionError("unexpected urlopen"),
         ))
-        self.stderr = self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
 
     def run_host(self, asr_choice="auto"):
         with tempfile.TemporaryDirectory() as tmp:
@@ -110,8 +105,9 @@ class CaptionMirrorTests(unittest.TestCase):
         return self.attempt(status["attempts"], layer=layer, ok=True, source="caption-mirror")
 
     def test_constants_and_scope(self) -> None:
-        with self.subTest("seed"):
-            self.assertEqual(getattr(youtube_host, "SEED_INVIDIOUS_INSTANCES", None), (SEED,))
+        for removed in ("SEED_INVIDIOUS_INSTANCES", "INSTANCE_LIST"):
+            with self.subTest(removed=removed):
+                self.assertFalse(hasattr(youtube_host, removed))
         with self.subTest("request timeout"):
             timeout = getattr(youtube_host, "MIRROR_REQUEST_TIMEOUT", 0)
             self.assertGreaterEqual(timeout, 6)
@@ -122,77 +118,14 @@ class CaptionMirrorTests(unittest.TestCase):
             self.assertLessEqual(budget, 30)
         path = Path(youtube_host.__file__)
         source = path.read_text(encoding="utf-8").casefold()
-        for banned in ("libredirect", "youtube_transcript_api", "youtube-transcript-api"):
+        for banned in ("libredirect", "youtube_transcript_api", "youtube-transcript-api",
+                       "chocolatemoo53", "api.invidious.io"):
             with self.subTest(banned=banned):
                 self.assertNotIn(banned, source)
-        with self.subTest("single-point comment"):
-            with path.open("rb") as stream:
-                comments = [
-                    token.string.casefold() for token in tokenize.tokenize(stream.readline)
-                    if token.type == tokenize.COMMENT
-                ]
-            self.assertTrue(any(
-                "single" in comment or "\u5355\u70b9" in comment
-                for comment in comments
-            ))
 
     def test_vtt_fixture_passes_quality_gate(self) -> None:
         gate = quality_gate.assess(VTT.decode("utf-8"), expected_lang="en")
         self.assertTrue(gate.passed, gate.reasons)
-
-    def test_tls_list_failure_is_visible_after_seed_success(self) -> None:
-        http = self.mock_http({
-            youtube_host.INSTANCE_LIST: youtube_host.HostError(TLS_ERROR),
-            SEED + CAPTIONS_PATH: TRACK_LIST,
-            SEED + TRACK_PATH: VTT,
-        })
-        result, status, _ = self.run_host()
-        success = self.assert_ready(result, status, layer="seed-fallback", host="yt.chocolatemoo53.com")
-        self.assert_urls(http, [youtube_host.INSTANCE_LIST, SEED + CAPTIONS_PATH, SEED + TRACK_PATH])
-        self.attempt(status["attempts"], layer=None, ok=False, source="yt-dlp")
-        failure = self.attempt(status["attempts"], layer="public-list", ok=False, source="caption-mirror")
-        self.assertIn("UNEXPECTED_EOF_WHILE_READING", failure["detail"])
-        self.assertIn("yt.chocolatemoo53.com", success["detail"])
-        self.assertIn("seed-fallback", success["detail"])
-        self.assertRegex(self.stderr.getvalue().casefold(), r"seed-fallback|fall(?:ing)?\s*back.*seed|fallback.*seed")
-
-    def test_alternate_public_list_failures_use_seed(self) -> None:
-        cases = {
-            "empty list": b"[]",
-            "invalid JSON": b"not-json{",
-            "HTTP 503": youtube_host.HostError("HTTP 503 for caption request"),
-            "timeout": TimeoutError("timed out"),
-        }
-        for name, response in cases.items():
-            with self.subTest(name=name):
-                http = self.mock_http({
-                    youtube_host.INSTANCE_LIST: response,
-                    SEED + CAPTIONS_PATH: TRACK_LIST,
-                    SEED + TRACK_PATH: VTT,
-                })
-                result = youtube_host.fetch_mirror_captions(VIDEO_ID, "en")
-                self.assert_seed_success(result)
-                self.assert_urls(http, [youtube_host.INSTANCE_LIST, SEED + CAPTIONS_PATH, SEED + TRACK_PATH])
-
-    def assert_seed_success(self, result):
-        self.assertEqual(result.get("text"), VTT.decode("utf-8"), result.get("error"))
-        self.assertEqual(result.get("mirror_layer"), "seed-fallback")
-        self.assertEqual(result.get("mirror_host"), "yt.chocolatemoo53.com")
-        attempts = result["mirror_attempts"]
-        self.assertTrue(self.attempt(attempts, layer="public-list", ok=False).get("detail"))
-        self.attempt(attempts, layer="seed-fallback", ok=True)
-
-    def test_healthy_public_list_uses_public_mirror(self) -> None:
-        public = "https://pub.example"
-        listing = [["pub.example", {"api": True, "type": "https", "uri": public}]]
-        http = self.mock_http({
-            youtube_host.INSTANCE_LIST: json.dumps(listing).encode("utf-8"),
-            public + CAPTIONS_PATH: TRACK_LIST,
-            public + TRACK_PATH: VTT,
-        })
-        result, status, _ = self.run_host()
-        self.assert_urls(http, [youtube_host.INSTANCE_LIST, public + CAPTIONS_PATH, public + TRACK_PATH])
-        self.assert_ready(result, status, layer="public-list", host="pub.example")
 
     def test_explicit_mirror_takes_priority(self) -> None:
         custom = "https://custom.example"
@@ -223,6 +156,33 @@ class CaptionMirrorTests(unittest.TestCase):
         fetch.assert_not_called()
         http.assert_not_called()
         self.urlopen.assert_not_called()
+
+    def test_unset_mirror_makes_zero_third_party_requests(self) -> None:
+        http = self.mock_http({})
+        for instance in (None, "", "  ", "off", "OFF"):
+            with self.subTest(instance=instance), patch.dict(os.environ):
+                if instance is None:
+                    os.environ.pop("INVIDIOUS_INSTANCE", None)
+                else:
+                    os.environ["INVIDIOUS_INSTANCE"] = instance
+
+                mirrored = youtube_host.fetch_mirror_captions(VIDEO_ID, "en")
+                result, status, _ = self.run_host()
+
+                http.assert_not_called()
+                self.urlopen.assert_not_called()
+                self.assertIsNone(mirrored["text"])
+                self.assertEqual(mirrored["mirror_layer"], "env")
+                self.assertEqual(mirrored["mirror_attempts"], [])
+                self.assertIn("INVIDIOUS_INSTANCE", mirrored["error"])
+                if instance in ("off", "OFF"):
+                    self.assertIn("disabled", mirrored["error"])
+                else:
+                    self.assertIn("off by default", mirrored["error"])
+                self.assertEqual(result["exit_code"], 2)
+                self.assertNotIn("caption-mirror", [attempt["source"] for attempt in status["attempts"]])
+                self.assertIn("off by default", status["reason"])
+                self.assertIn("INVIDIOUS_INSTANCE", status["reason"])
 
     def timed_http(self, routes):
         calls = []
@@ -275,28 +235,6 @@ class CaptionMirrorTests(unittest.TestCase):
             self.assertLessEqual(calls[4][1], 2.0)
         self.assert_budget_exhausted(result)
 
-    def test_public_list_and_seed_share_budget(self) -> None:
-        calls = self.timed_http({
-            youtube_host.INSTANCE_LIST: (7.0, youtube_host.HostError(TLS_ERROR)),
-            SEED + CAPTIONS_PATH: (7.0, TRACK_LIST),
-            SEED + TRACK_PATH: (7.0, VTT),
-        })
-        result = youtube_host.fetch_mirror_captions(VIDEO_ID, "en")
-        self.assert_timeouts(calls)
-        self.assert_seed_success(result)
-        self.assertEqual(
-            [url for url, _, _ in calls],
-            [youtube_host.INSTANCE_LIST, SEED + CAPTIONS_PATH, SEED + TRACK_PATH],
-        )
-
-    def test_public_list_can_exhaust_budget_before_seed(self) -> None:
-        calls = self.timed_http({
-            youtube_host.INSTANCE_LIST: (30.0, youtube_host.HostError(TLS_ERROR)),
-        })
-        result = youtube_host.fetch_mirror_captions(VIDEO_ID, "en")
-        self.assertEqual([url for url, _, _ in calls], [youtube_host.INSTANCE_LIST])
-        self.assert_budget_exhausted(result)
-
     def test_http_get_wraps_and_redacts_transport_errors(self) -> None:
         for stage, error, detail in (
             ("open", ssl.SSLError("UNEXPECTED_EOF_WHILE_READING token=transportsecret"), "UNEXPECTED_EOF_WHILE_READING"),
@@ -307,7 +245,7 @@ class CaptionMirrorTests(unittest.TestCase):
                 response = self.urlopen.return_value.__enter__.return_value
                 response.read.side_effect = error if stage == "read" else None
                 with self.assertRaises(youtube_host.HostError) as caught:
-                    youtube_host.http_get(SEED, limit=1024, timeout=7, accept="application/json")
+                    youtube_host.http_get(MIRROR, limit=1024, timeout=7, accept="application/json")
                 self.assertIn(detail, str(caught.exception))
                 self.assertNotIn("transportsecret", str(caught.exception))
 
@@ -327,24 +265,21 @@ class CaptionMirrorTests(unittest.TestCase):
             self.assertEqual(status["mirror_host"], "priv.example")
 
     def test_all_caption_failures_leave_plain_language_hint(self) -> None:
-        http = self.mock_http({
-            youtube_host.INSTANCE_LIST: youtube_host.HostError(TLS_ERROR),
-            SEED + CAPTIONS_PATH: youtube_host.HostError("HTTP 502 for caption request"),
-        })
+        custom = "https://bad.example"
+        os.environ["INVIDIOUS_INSTANCE"] = custom
+        http = self.mock_http({custom + CAPTIONS_PATH: youtube_host.HostError("HTTP 502 for caption request")})
         result, status, _ = self.run_host()
         self.assertEqual(result.get("exit_code"), 2)
         self.assertEqual(result.get("status"), "not_finished")
         self.assertIs(result.get("finished"), False)
         self.assertEqual(result.get("next_step"), "configure-asr-or-retry-captions")
-        for hint in ("not finished", "INVIDIOUS_INSTANCE", "ASR_BACKEND=whisper",
+        for hint in ("not finished", "off by default", "INVIDIOUS_INSTANCE", "ASR_BACKEND=whisper",
                      "ASR_BACKEND=openai", "No note was written."):
             with self.subTest(hint=hint):
                 self.assertIn(hint, status["reason"])
         self.attempt(status["attempts"], layer=None, ok=False, source="yt-dlp")
-        for layer in ("public-list", "seed-fallback"):
-            with self.subTest(layer=layer):
-                self.attempt(status["attempts"], layer=layer, ok=False, source="caption-mirror")
-        self.assert_urls(http, [youtube_host.INSTANCE_LIST, SEED + CAPTIONS_PATH])
+        self.attempt(status["attempts"], layer="env", ok=False, source="caption-mirror")
+        self.assert_urls(http, [custom + CAPTIONS_PATH])
 
     def test_asr_off_plan_preserves_x_host_compatibility(self) -> None:
         backend, reason = youtube_host.asr_plan("off")

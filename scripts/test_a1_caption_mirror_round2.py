@@ -13,7 +13,7 @@ import youtube_host
 
 
 VIDEO_ID = "AbCdEf12345"
-SEED = "https://yt.chocolatemoo53.com"
+MIRROR = "https://mirror.example"
 LISTING_PATH = f"/api/v1/captions/{VIDEO_ID}"
 TRACK_PATH = f"{LISTING_PATH}?label=English"
 TRACKS = json.dumps({
@@ -64,18 +64,18 @@ class CaptionMirrorRound2Tests(unittest.TestCase):
         response = SlowResponse(self.advance)
         with patch.object(youtube_host.urllib.request, "urlopen", return_value=response):
             with self.assertRaisesRegex(youtube_host.HostError, r"(?i)budget|timed?\s*out|deadline"):
-                youtube_host.http_get(f"{SEED}/test", limit=1024, timeout=7, accept="text/plain")
+                youtube_host.http_get(f"{MIRROR}/test", limit=1024, timeout=7, accept="text/plain")
         self.assertGreater(self.now, 7)
         self.assertLess(response.chunks_read, 4)
 
     def test_mirror_rejects_track_returned_after_total_deadline(self):
-        os.environ["INVIDIOUS_INSTANCE"] = SEED
+        os.environ["INVIDIOUS_INSTANCE"] = MIRROR
 
         def get(url, **_):
-            if url == SEED + LISTING_PATH:
+            if url == MIRROR + LISTING_PATH:
                 self.advance(26.0)
                 return TRACKS
-            self.assertEqual(url, SEED + TRACK_PATH)
+            self.assertEqual(url, MIRROR + TRACK_PATH)
             self.advance(6.0)
             return VTT
 
@@ -83,42 +83,12 @@ class CaptionMirrorRound2Tests(unittest.TestCase):
             result = youtube_host.fetch_mirror_captions(VIDEO_ID, "en")
 
         self.assertEqual([call.args[0] for call in http_get.call_args_list],
-                         [SEED + LISTING_PATH, SEED + TRACK_PATH])
+                         [MIRROR + LISTING_PATH, MIRROR + TRACK_PATH])
         self.assertIsNone(result["text"])
         self.assertTrue(any(
             attempt["ok"] is False and "budget" in attempt["detail"].casefold()
             for attempt in result["mirror_attempts"]
         ), result)
-
-    def assert_seed_fallback(self, discovery_payload):
-        responses = {
-            youtube_host.INSTANCE_LIST: discovery_payload,
-            SEED + LISTING_PATH: TRACKS,
-            SEED + TRACK_PATH: VTT,
-        }
-
-        def get(url, **_):
-            self.assertIn(url, responses, f"Unexpected request to {url!r}")
-            return responses[url]
-
-        with patch.object(youtube_host, "http_get", side_effect=get) as http_get:
-            result = youtube_host.fetch_mirror_captions(VIDEO_ID, "en")
-
-        self.assertEqual([call.args[0] for call in http_get.call_args_list], list(responses))
-        self.assertEqual(result["text"], VTT.decode("utf-8"))
-        self.assertEqual(result["mirror_layer"], "seed-fallback")
-        self.assertEqual(result["mirror_host"], "yt.chocolatemoo53.com")
-        self.assertEqual(
-            [(attempt["layer"], attempt["ok"]) for attempt in result["mirror_attempts"]],
-            [("public-list", False), ("seed-fallback", True)],
-        )
-
-    def test_malformed_public_mirrors_trigger_seed_fallback(self):
-        discovery = json.dumps([
-            ["bad", {"api": True, "type": "https", "uri": "https://bad host"}],
-            ["ctrl", {"api": True, "type": "https", "uri": "https://bad\nhost.example"}],
-        ]).encode("utf-8")
-        self.assert_seed_fallback(discovery)
 
     def test_malformed_explicit_mirror_fails_without_request(self):
         os.environ["INVIDIOUS_INSTANCE"] = "https://bad host"
@@ -128,9 +98,6 @@ class CaptionMirrorRound2Tests(unittest.TestCase):
         http_get.assert_not_called()
         self.assertIsNone(result["text"])
         self.assertTrue(result["error"])
-
-    def test_deeply_nested_public_list_triggers_seed_fallback(self):
-        self.assert_seed_fallback(NESTED_JSON)
 
     def test_deeply_nested_mirror_listing_allows_next_mirror(self):
         first = "https://m1.example"

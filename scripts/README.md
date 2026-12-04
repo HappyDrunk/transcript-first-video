@@ -39,7 +39,7 @@ Evidence JSON and Markdown record repo-relative paths (`scripts/verify_note.py`,
 python3 scripts/youtube_host.py "https://www.youtube.com/watch?v=KwhgfwOSToQ" --out artifacts
 ```
 
-Captions first via `yt-dlp` (`python3 -m pip install --group base`, or `python3 -m yt_dlp` on `PATH`). If YouTube asks for a sign-in and `YTDLP_COOKIES` is unset, the host tries a public caption mirror unless `INVIDIOUS_INSTANCE=off`. The mirror is a third party: it can be wrong, and the quality gate cannot tell a fluent fake from real speech. When yt-dlp supplies verified YouTube title, channel and publication date, status.json and the scaffold preserve those fields. The scaffold falls back to the job ID if the title is unavailable. The description stays out of the transcript and scaffold. The host does not analyze the caption. Transcripts from two public runs, with the old template notes removed, are `evals/results/live/youtube_jNQXAC9IVRw/transcript.txt` and `evals/results/live/youtube_KwhgfwOSToQ/transcript.txt`.
+Captions first via `yt-dlp` (`python3 -m pip install --group base`, or `python3 -m yt_dlp` on `PATH`). Caption mirrors are off by default. If yt-dlp yields no captions, the host tries a mirror only when you explicitly set `INVIDIOUS_INSTANCE` to a mirror URL you trust. The mirror is a third party: it can be wrong, and the quality gate cannot tell a fluent fake from real speech. When yt-dlp supplies verified YouTube title, channel and publication date, status.json and the scaffold preserve those fields. The scaffold falls back to the job ID if the title is unavailable. The description stays out of the transcript and scaffold. The host does not analyze the caption. Transcripts from two public runs, with the old template notes removed, are `evals/results/live/youtube_jNQXAC9IVRw/transcript.txt` and `evals/results/live/youtube_KwhgfwOSToQ/transcript.txt`.
 
 ## Twitter/X video
 
@@ -117,7 +117,7 @@ Names only. Do not commit values.
 | :--- | :--- |
 | `YTDLP_COOKIES` | Optional path to a cookies file for YouTube or X. The file stays out of git. |
 | `YTDLP_EXTRACTOR_ARGS` | Optional yt-dlp extractor args, for example a player client. |
-| `INVIDIOUS_INSTANCE` | YouTube only. Optional mirror base URL, comma-separated, or `off`. |
+| `INVIDIOUS_INSTANCE` | YouTube only. Off by default. Set one or more comma-separated mirror base URLs to opt in, or set `off` to explicitly disable mirrors. |
 | `FX_TWITTER_API` | Public X status API origin. Default `https://api.fxtwitter.com`. `off` skips it. No key. Other hosts are refused. |
 | `ASR_BACKEND` | `off` (default), `whisper`, or `openai`. Shared by both hosts. |
 | `WHISPER_MODEL` | Local whisper model. Default `small`. |
