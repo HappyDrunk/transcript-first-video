@@ -131,7 +131,9 @@ class DocWeightTests(unittest.TestCase):
         self.assertNotIn("X/", description)
         run = h2_section(skill, "## Run")
         step_one = run.split("\n1. ", 1)[1].split("\n2. ", 1)[0]
-        self.assertRegex(step_one, r"setup\.py|--group screen")
+        if "setup.py" not in step_one:
+            self.assertIn("--group base", step_one)
+            self.assertIn("--group screen", step_one)
         self.assertNotIn("on demand", step_one.lower())
         self.assertNotIn("按需", step_one.lower())
 

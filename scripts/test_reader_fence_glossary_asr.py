@@ -385,11 +385,21 @@ class DocumentationTests(unittest.TestCase):
         self.assertRegex(step[1], r"(?i)verifier[`\s.]+warnings|all (?:verification )?warnings|校验(?:器)?(?:的|产生的)?(?:全部)?警告")
 
     def test_delivery_format_explains_speech_translation_and_fence_order(self) -> None:
-        self.assert_guidance_keywords(read_text("references/delivery-format.md"), {
-            "Type 1 speech": (("行型 1", "行型1", "type 1", "type-1"), ("asr", "音近"), ("第二来源", "画面")),
+        delivery = read_text("references/delivery-format.md")
+        self.assert_guidance_keywords(delivery, {
+            "Type 1 speech": (
+                ("行型 1", "行型1", "type 1", "type-1"),
+                ("asr", "音近", "同音"),
+                ("第二来源", "画面"),
+                ("无需", "不需", "无须", "不依赖", "不用", "without"),
+            ),
             "translation": (("英文", "english"), ("中文", "chinese")),
-            "fence order": (("原文出入",), ("代码块", "围栏")),
         })
+        self.assertRegex(
+            delivery,
+            r"(?i)原文出入(?:[^。！？.!?\n]|\n(?=[ \t]*\S))*?(?:代码块|围栏|fenced code)",
+            "Expected 原文出入 before the code fence in the same sentence.",
+        )
 
     def test_review_guide_checks_reader_quality(self) -> None:
         self.assert_guidance_keywords(read_text("references/review-guide.md"), {

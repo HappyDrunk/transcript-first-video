@@ -570,7 +570,9 @@ class A3AndD2ClosureTests(unittest.TestCase):
                 manual = _h2_section(readme, manual_heading)
                 self.assertIn("venv", manual.lower())
                 self.assertRegex(manual, re.compile(r"PEP 668|externally-managed", re.IGNORECASE))
-                self.assertRegex(manual, r"(?m)^[ \t]*python3? -m pip install\b.*--group screen")
+                self.assertRegex(
+                    manual, r"(?m)^[ \t]*python3? -m pip install\b(?=.*--group base\b)(?=.*--group screen\b)"
+                )
                 self.assertNotRegex(manual, r"(?m)^[ \t]*python3? -m pip install --group base[ \t]*$")
 
         screen_ocr = (ROOT / screen_ocr_doc).read_text(encoding="utf-8")

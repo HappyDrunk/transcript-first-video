@@ -913,6 +913,9 @@ class PreferenceTests(unittest.TestCase):
             self.assertIn(CONCISE_H2, step_four)
             self.assertIn("reading_level", step_four)
             self.assertIn(PLAIN_H2, step_four)
+            self.assertRegex(
+                step_four, r"(?i)\b(?:without|unset|omit(?:ted|ting)?|missing)\b|未指定|缺少|省略|缺省|不带"
+            )
         with self.subTest(section="README"):
             readme = (ROOT / "README.md").read_text(encoding="utf-8")
             self.assertNotIn("language.txt", readme)
