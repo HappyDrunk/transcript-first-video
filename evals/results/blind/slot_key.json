@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "judge_protocol": "single independent multimodal judge per pair with original video captions and extracted frames",
+  "pairs": {
+    "U01": {
+      "video_id": "h6nHqwkZOZg",
+      "video_url": "https://www.youtube.com/watch?v=h6nHqwkZOZg",
+      "batch": "round1",
+      "skill_slot": "A",
+      "bare_slot": "B",
+      "ocr_active": true
+    },
+    "U02": {
+      "video_id": "zdry2jY4O6Y",
+      "video_url": "https://www.youtube.com/watch?v=zdry2jY4O6Y",
+      "batch": "round1",
+      "skill_slot": "B",
+      "bare_slot": "A",
+      "ocr_active": true
+    },
+    "U03": {
+      "video_id": "wYeDGkdMi3g",
+      "video_url": "https://www.youtube.com/watch?v=wYeDGkdMi3g",
+      "batch": "round1",
+      "skill_slot": "A",
+      "bare_slot": "B",
+      "ocr_active": false
+    },
+    "U04": {
+      "video_id": "3lPnN8omdPA",
+      "video_url": "https://www.youtube.com/watch?v=3lPnN8omdPA",
+      "batch": "round1",
+      "skill_slot": "B",
+      "bare_slot": "A",
+      "ocr_active": false
+    },
+    "U05": {
+      "video_id": "QrkiJZKJfpY",
+      "video_url": "https://www.youtube.com/watch?v=QrkiJZKJfpY",
+      "batch": "round1",
+      "skill_slot": "A",
+      "bare_slot": "B",
+      "ocr_active": false
+    },
+    "U03_R2": {
+      "video_id": "wYeDGkdMi3g",
+      "video_url": "https://www.youtube.com/watch?v=wYeDGkdMi3g",
+      "batch": "round2-pr51",
+      "skill_slot": "B",
+      "bare_slot": "A",
+      "ocr_active": false
+    },
+    "U04_R2": {
+      "video_id": "3lPnN8omdPA",
+      "video_url": "https://www.youtube.com/watch?v=3lPnN8omdPA",
+      "batch": "round2-pr51",
+      "skill_slot": "A",
+      "bare_slot": "B",
+      "ocr_active": false
+    }
+  }
+}
