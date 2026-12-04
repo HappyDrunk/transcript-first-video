@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -348,16 +349,22 @@ def test_t5_doc_net_shrink_and_anti_boilerplate_contracts() -> None:
     assert "单句碎段" in rg_text, "review-guide.md must instruct merging choppy 1-sentence paragraphs"
 
 
+TESTS = (
+    test_t1_paren_classification_and_no_double_paren,
+    test_t2_in_sentence_definition_and_ji_guard,
+    test_t3_doubt_and_gloss_same_position_collision_both_orders,
+    test_t4_header_echo_and_choppy_paragraph_soft_warnings,
+    test_t5_doc_net_shrink_and_anti_boilerplate_contracts,
+)
+
+
+def load_tests(loader, standard_tests, pattern):
+    return unittest.TestSuite([unittest.FunctionTestCase(fn) for fn in TESTS])
+
+
 def main() -> None:
-    tests = [
-        test_t1_paren_classification_and_no_double_paren,
-        test_t2_in_sentence_definition_and_ji_guard,
-        test_t3_doubt_and_gloss_same_position_collision_both_orders,
-        test_t4_header_echo_and_choppy_paragraph_soft_warnings,
-        test_t5_doc_net_shrink_and_anti_boilerplate_contracts,
-    ]
     failed = 0
-    for fn in tests:
+    for fn in TESTS:
         try:
             fn()
             print(f"PASS: {fn.__name__}")

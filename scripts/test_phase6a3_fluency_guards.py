@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -276,17 +277,23 @@ def test_t6_fluency_doc_contracts_and_byte_caps() -> None:
     assert "不把个例升格" in rg_text, "review-guide.md must guard opening/heading scope compression"
 
 
+TESTS = (
+    test_t1_centuries_approximate_and_exact_reject,
+    test_t2_billions_scale_label_and_exact_reject,
+    test_t3_dozens_and_decades_guard,
+    test_t4_thousands_millions_and_wrong_decimal,
+    test_t5_original_english_hyphen_and_same_slice_type1,
+    test_t6_fluency_doc_contracts_and_byte_caps,
+)
+
+
+def load_tests(loader, standard_tests, pattern):
+    return unittest.TestSuite([unittest.FunctionTestCase(fn) for fn in TESTS])
+
+
 def main() -> None:
-    tests = [
-        test_t1_centuries_approximate_and_exact_reject,
-        test_t2_billions_scale_label_and_exact_reject,
-        test_t3_dozens_and_decades_guard,
-        test_t4_thousands_millions_and_wrong_decimal,
-        test_t5_original_english_hyphen_and_same_slice_type1,
-        test_t6_fluency_doc_contracts_and_byte_caps,
-    ]
     failed = 0
-    for fn in tests:
+    for fn in TESTS:
         try:
             fn()
             print(f"PASS: {fn.__name__}")

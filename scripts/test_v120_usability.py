@@ -25,6 +25,7 @@ import youtube_host
 from test_phase2e import NOTE, TRANSCRIPT
 
 ROOT = Path(__file__).resolve().parents[1]
+BASE_PYTHON = getattr(sys, "_base_executable", sys.executable)
 WARNING_NOTE = NOTE.replace("stopping two centimeters", "stopping 21.1 centimeters", 1)
 FAST_NOTICE = "快读模式（已过机械核验，未做独立复核）"
 FIXES = {
@@ -34,8 +35,9 @@ FIXES = {
 FFMPEG_FIX = FIXES.get(sys.platform, "sudo apt install -y ffmpeg")
 
 
-def run_python(*args: str | Path, cwd: Path = ROOT, env: dict | None = None):
-    return subprocess.run([sys.executable, "-X", "utf8", *map(str, args)], cwd=cwd, env=env,
+def run_python(*args: str | Path, cwd: Path = ROOT, env: dict | None = None,
+               python: str | Path = sys.executable):
+    return subprocess.run([str(python), "-X", "utf8", *map(str, args)], cwd=cwd, env=env,
                           capture_output=True, timeout=60)
 
 
@@ -180,9 +182,11 @@ class InstallationTests(unittest.TestCase):
         self.env = dict(os.environ, PATH=str(self.root))
         self.env.pop("PYTHONPATH", None)
         self.env.pop("PYTHONHOME", None)
+        self.env.pop("VIRTUAL_ENV", None)
 
     def run_script(self, script, *args):
-        return run_python(self.root / "scripts" / script, *args, cwd=self.root, env=self.env)
+        return run_python(self.root / "scripts" / script, *args, cwd=self.root, env=self.env,
+                          python=BASE_PYTHON)
 
     def test_legacy_file_check_output_is_exact_without_dependencies(self):
         result = self.run_script("install_check.py")
@@ -219,7 +223,7 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(checks["ffmpeg"]["fix"], FFMPEG_FIX)
         plain = self.run_script("install_check.py", "--doctor")
         self.assertEqual(plain.returncode, 1, plain.stderr)
-        self.assertIn("[OK] .venv:", plain.stdout.decode("ascii"))
+        self.assertIn("[OK] .venv: using .venv Python", plain.stdout.decode("ascii"))
         self.assertIn("[FAIL] yt-dlp:", plain.stdout.decode("ascii"))
         self.assertIn(f" | Fix: {FFMPEG_FIX}", plain.stdout.decode("ascii"))
 
@@ -307,7 +311,7 @@ class InstallationTests(unittest.TestCase):
                 suffix = "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
                 self.assertEqual(executable, venv_dir / suffix)
                 self.assertEqual(report["commands"], [
-                    [sys.executable, "-m", "venv", str(venv_dir)],
+                    [BASE_PYTHON, "-m", "venv", str(venv_dir)],
                     [str(executable), "-m", "pip", "install", *packages],
                 ])
                 self.assertNotIn("--group", json.dumps(report["commands"]))
@@ -319,6 +323,20 @@ class InstallationTests(unittest.TestCase):
                 self.assertEqual(report["ffmpeg"], {"found": False, "fix": FFMPEG_FIX})
                 self.assertIn(FFMPEG_FIX.encode("ascii"), result.stderr)
                 self.assertFalse(venv_dir.exists())
+
+    def test_installation_scripts_from_active_venv(self):
+        venv_dir = self.root / "active venv"
+        created = run_python("-m", "venv", "--without-pip", venv_dir)
+        self.assertEqual(created.returncode, 0, created.stderr)
+
+        result = run_python(
+            Path(__file__).resolve(),
+            "InstallationTests.test_doctor_probes_empty_venv_and_reports_copyable_ffmpeg_fix",
+            "InstallationTests.test_setup_dry_run_selects_groups_without_creating_venv",
+            env=dict(os.environ, VIRTUAL_ENV=str(venv_dir)),
+            python=install_check.venv_python(venv_dir),
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_python310_toml_fallback_and_nested_group_expansion(self):
         config = self.root / "pyproject.toml"
