@@ -241,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
             jobs = Path(args.jobs_root)
             if vm:
                 vid_raw = vm.group(1)
-                for cand in (jobs / f"youtube_{vid_raw}", jobs / f"x_{vid_raw}"):
+                for cand in (jobs / f"youtube_{vid_raw}",):
                     if (cand / "transcript.txt").is_file():
                         tx = cand / "transcript.txt"
                         break

@@ -1,6 +1,6 @@
 # scripts/
 
-YouTube is actively supported. X/Twitter video support is frozen and its historical CLI below is retained for compatibility; maintenance is paused. Both use the same quality gate and note rule. Other platforms are not fetched here.
+YouTube is the supported platform. Other platforms are not fetched here.
 
 
 Run from the repo root. A successful acquisition writes `transcript.txt`, `segments.json`, `chunks/NN.txt`, and `note.scaffold.md`. Caption lines retain their clocks and the sidecar keeps available start and end times. Plain speech has null segment times. The scaffold provides the properties and blank headings for the [single-note format](../references/delivery-format.md).
@@ -40,25 +40,6 @@ python3 scripts/youtube_host.py "https://www.youtube.com/watch?v=KwhgfwOSToQ" --
 ```
 
 Captions first via `yt-dlp` (`python3 -m pip install --group base`, or `python3 -m yt_dlp` on `PATH`). Caption mirrors are off by default. If yt-dlp yields no captions, the host tries a mirror only when you explicitly set `INVIDIOUS_INSTANCE` to a mirror URL you trust. The mirror is a third party: it can be wrong, and the quality gate cannot tell a fluent fake from real speech. When yt-dlp supplies verified YouTube title, channel and publication date, status.json and the scaffold preserve those fields. The scaffold falls back to the job ID if the title is unavailable. The description stays out of the transcript and scaffold. The host does not analyze the caption. Transcripts from two public runs, with the old template notes removed, are `evals/results/live/youtube_jNQXAC9IVRw/transcript.txt` and `evals/results/live/youtube_KwhgfwOSToQ/transcript.txt`.
-
-## Twitter/X video
-
-This is the frozen historical interface. It remains available for existing automation but is not under active maintenance.
-
-```bash
-python3 scripts/x_host.py "https://x.com/USER/status/STATUS_ID" --out artifacts
-```
-
-`twitter.com` status URLs are the same input. Captions first, when yt-dlp can see a caption track. If it cannot, the host asks the public FxTwitter-style API at `https://api.fxtwitter.com` (no key) for a video file. It transcribes that file only when `ASR_BACKEND` is set. Post text is not a transcript. No caption and no ASR means not finished, and no note.
-
-Deps: `yt-dlp` for captions and for its own audio download. `ffmpeg` when local whisper has to read media. The public API path needs neither a token nor a cookie. Set `FX_TWITTER_API=off` to skip that API and leave the attempt to yt-dlp. Set `YTDLP_COOKIES` to a cookies file path when a sign-in wall blocks yt-dlp. Do not commit the file or the cookie value.
-
-A public X video often has no caption track. Without `ASR_BACKEND=whisper` or `ASR_BACKEND=openai` (and `OPENAI_API_KEY` for the latter), the honest result is not finished. That is a real stop.
-
-yt-dlp may report a media id that is not the status id. Captions are kept only when the webpage URL is still that status.
-
-A public check of `https://x.com/NASA/status/2102748685792596449` kept a transcript from yt-dlp English captions. The committed receipt is `evals/results/live/x_2102748685792596449/`. The template note that used to sit there was withdrawn. With yt-dlp missing, the same URL still returned a video from the public API and stopped at not finished: no caption track, `ASR_BACKEND` unset, post text not used.
-
 
 ## Check a note
 
@@ -115,11 +96,10 @@ Names only. Do not commit values.
 
 | Name | Meaning |
 | :--- | :--- |
-| `YTDLP_COOKIES` | Optional path to a cookies file for YouTube or X. The file stays out of git. |
+| `YTDLP_COOKIES` | Optional path to a cookies file for YouTube. The file stays out of git. |
 | `YTDLP_EXTRACTOR_ARGS` | Optional yt-dlp extractor args, for example a player client. |
 | `INVIDIOUS_INSTANCE` | YouTube only. Off by default. Set one or more comma-separated mirror base URLs to opt in, or set `off` to explicitly disable mirrors. |
-| `FX_TWITTER_API` | Public X status API origin. Default `https://api.fxtwitter.com`. `off` skips it. No key. Other hosts are refused. |
-| `ASR_BACKEND` | `off` (default), `whisper`, or `openai`. Shared by both hosts. |
+| `ASR_BACKEND` | `off` (default), `whisper`, or `openai`. |
 | `WHISPER_MODEL` | Local whisper model. Default `small`. |
 | `WHISPER_UPGRADE_MODEL` | Optional second model if the first transcript fails the gate. |
 | `WHISPER_LANGUAGE` | Optional language code passed to whisper. |
@@ -141,7 +121,7 @@ Tune by omitting `--expected-lang` when you know the talk mixes Chinese with Eng
 
 The portable pipeline is stable identity → captions or cached transcript → optional ASR → text quality gate → agent-written selection/note → mechanical gates → semantic review → renderer. Signed media URLs are refreshed at worker time; a missing usable transcript is explicitly not finished. ASR should run with low concurrency.
 
-Extension slots are fetchers (`URL → source/stable id/captions`), ASR backends, quality gates, sinks, and triggers. Add a platform behind those boundaries rather than forking note or verification logic. Bundled resources include the YouTube host, frozen historical X host, scaffold writer, quote extractor, screen OCR, verifier, coverage checker, reviewer binding, and renderer. CI runs deterministic scripts and fixture checks; eval prompts and human spotchecks are evidence, not an automated quality score.
+Extension slots are fetchers (`URL → source/stable id/captions`), ASR backends, quality gates, sinks, and triggers. Add a platform behind those boundaries rather than forking note or verification logic. Bundled resources include the YouTube host, scaffold writer, quote extractor, screen OCR, verifier, coverage checker, reviewer binding, and renderer. CI runs deterministic scripts and fixture checks; eval prompts and human spotchecks are evidence, not an automated quality score.
 
 ## Slide grouping maintenance
 
@@ -157,9 +137,6 @@ Settle does not fetch. It only gates a file you already have.
 ```bash
 python3 scripts/youtube_host.py --settle-transcript evals/fixtures/empty_transcript.txt \
   --video-id empty-asr --expected-lang en --out /tmp/tfv
-
-python3 scripts/x_host.py --settle-transcript evals/fixtures/usable_en_transcript.txt \
-  --status-id 123456789012345678 --expected-lang en --out /tmp/tfv
 ```
 
 Regenerate the checked-in pass/fail record. `--skip-live` skips the YouTube fetch; fixture mismatches still fail. CI uses that.

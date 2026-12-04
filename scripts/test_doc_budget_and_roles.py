@@ -140,6 +140,7 @@ class DocWeightTests(unittest.TestCase):
     def test_install_check_requires_review_guide_not_synthetic_examples(self):
         self.assertIn("references/review-guide.md", install_check.FALLBACK_FILES)
         self.assertNotIn("references/synthetic-examples.md", install_check.FALLBACK_FILES)
+        self.assertNotIn("scripts/x_host.py", install_check.FALLBACK_FILES)
         with tempfile.TemporaryDirectory() as temporary:
             destination = Path(temporary)
             for relative in (*install_check.FALLBACK_FILES, "SKILL.md"):
@@ -153,6 +154,30 @@ class DocWeightTests(unittest.TestCase):
             missing = subprocess.run(command, cwd=destination, capture_output=True, text=True)
             self.assertNotEqual(missing.returncode, 0, missing.stdout + missing.stderr)
             self.assertIn("references/review-guide.md", missing.stderr)
+
+    def test_repo_has_no_frozen_x_host_residue(self):
+        for relative in ("scripts/x_host.py", "evals/results/live/x_2102748685792596449"):
+            with self.subTest(path=relative):
+                self.assertFalse((ROOT / relative).exists(), relative)
+
+        forbidden = re.compile(r"x_host|FX_TWITTER_API|fxtwitter|x-usable|x_2102748685792596449",
+                               re.IGNORECASE)
+        paths = [
+            *(path for path in (ROOT / "scripts").rglob("*.py")
+              if not path.name.startswith("test_")),
+            ROOT / "scripts/README.md",
+            *(path for directory in ("references", "docs", "evals/results")
+              for path in (ROOT / directory).rglob("*") if path.is_file()),
+            *(path for path in ROOT.glob("*.md") if path.name != "CHANGELOG.md"),
+        ]
+        failures = []
+        for path in sorted(paths):
+            document = path.read_text(encoding="utf-8", errors="replace")
+            match = forbidden.search(document)
+            if match:
+                line = document.count("\n", 0, match.start()) + 1
+                failures.append(f"{path.relative_to(ROOT).as_posix()}:{line}: {match.group()}")
+        self.assertEqual(failures, [])
 
     def test_readme_marks_delivery_examples_as_test_fixtures(self):
         readme = read_text("README.md")

@@ -26,7 +26,6 @@ ROOT = Path(__file__).resolve().parents[1]
 PY = sys.executable
 VERIFY = [PY, str(ROOT / "scripts" / "verify_note.py")]
 HOST = [PY, str(ROOT / "scripts" / "youtube_host.py")]
-XHOST = [PY, str(ROOT / "scripts" / "x_host.py")]
 LIVE_URL = "https://www.youtube.com/watch?v=KwhgfwOSToQ"
 LIVE_ID = "KwhgfwOSToQ"
 EVIDENCE_JSON = ROOT / "evals" / "results" / "gate-evidence.json"
@@ -322,37 +321,6 @@ def host_settle(video_id: str, transcript: str, expected_lang: str, out: Path) -
     }
 
 
-def x_host_settle(status_id: str, transcript: str, expected_lang: str, out: Path) -> dict:
-    cmd = [
-        *XHOST,
-        "--settle-transcript",
-        transcript,
-        "--status-id",
-        status_id,
-        "--expected-lang",
-        expected_lang,
-        "--out",
-        str(out),
-        "--json",
-    ]
-    completed = run(cmd)
-    payload = parse_json(completed.stdout)
-    job = out / f"x_{status_id}"
-    return {
-        "id": "x-usable",
-        "video_id": status_id,
-        "exit_code": completed.returncode,
-        "status": payload.get("status"),
-        "finished": payload.get("finished"),
-        "reason": payload.get("reason"),
-        "next_step": payload.get("next_step"),
-        "note_exists": (job / "note.md").is_file(),
-        "scaffold_exists": (job / "note.scaffold.md").is_file(),
-        "transcript_exists": (job / "transcript.txt").is_file(),
-        "verifier": payload.get("verifier"),
-    }
-
-
 def host_cases() -> list[dict]:
     results = []
     with tempfile.TemporaryDirectory(prefix="tfv-evidence-") as tmp:
@@ -370,14 +338,6 @@ def host_cases() -> list[dict]:
         loop = host_settle("zh-loop", "evals/fixtures/en_loop_transcript.txt", "zh", out)
         loop["expect"] = "expected Chinese plus English loop writes status only"
         results.append(loop)
-        x_usable = x_host_settle(
-            "123456789012345678",
-            "evals/fixtures/usable_en_transcript.txt",
-            "en",
-            out,
-        )
-        x_usable["expect"] = "x_host settle uses the same gate and writes a scaffold, not a finished note"
-        results.append(x_usable)
     return results
 
 
@@ -463,7 +423,7 @@ def markdown(report: dict) -> str:
             "",
             "## Host deposit behavior",
             "",
-            "YouTube rows call `youtube_host.py --settle-transcript`. The `x-usable` row calls `x_host.py --settle-transcript`. No network. A passing transcript writes `note.scaffold.md` and does not write a finished `note.md`. Both still run the gate and do not pretend a fetch happened.",
+            "Rows call `youtube_host.py --settle-transcript`. No network. A passing transcript writes `note.scaffold.md` and does not write a finished `note.md`. It still runs the gate and does not pretend a fetch happened.",
             "",
             "| video id | status | finished note | scaffold | transcript | exit | expect |",
             "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
@@ -484,11 +444,6 @@ def markdown(report: dict) -> str:
     lines.append("")
     if live.get("skipped"):
         lines.append("Skipped (`--skip-live`). Offline fixture checks do not use the network.")
-        lines.append("")
-        lines.append(
-            "An X/Twitter live fetch is not part of this file. "
-            "`scripts/x_host.py` is covered by the offline settle row above and by any receipt under `evals/results/live/`."
-        )
         lines.append("")
         return "\n".join(lines)
     lines.append(f"URL: `{live['url']}`. Substitute: {live['substitute'] or 'none; this is eval id 1'}.")
@@ -538,10 +493,6 @@ def markdown(report: dict) -> str:
         lines.append(f"Result: {live.get('status')} (exit {live.get('exit_code')}).")
         lines.append("")
         lines.append(live.get("reason") or "no reason recorded")
-    lines.append("")
-    lines.append(
-        "X/Twitter live fetch is not part of this run. The `x-usable` settle row covers that host offline."
-    )
     lines.extend(["", "Attempts:", ""])
     for attempt in live.get("attempts") or []:
         flag = "ok" if attempt.get("ok") else "failed"
@@ -578,13 +529,6 @@ def host_settle_ok(cases: list[dict]) -> bool:
             case["status"] == "quality_gate_failed"
             and case["note_exists"] is False
             and case["scaffold_exists"] is False
-        ),
-        "x-usable": lambda case: (
-            case["finished"] is False
-            and case["status"] == "transcript_ready"
-            and case["note_exists"] is False
-            and case["scaffold_exists"] is True
-            and case["exit_code"] == 0
         ),
     }
     return all(key in by_id and check(by_id[key]) for key, check in checks.items())
@@ -645,8 +589,8 @@ def main(argv: list[str] | None = None) -> int:
         md_text += "\n"
     assert_relative_evidence(json_text, "evals/results/gate-evidence.json")
     assert_relative_evidence(md_text, "evals/results/gate-evidence.md")
-    EVIDENCE_JSON.write_text(json_text, encoding="utf-8")
-    EVIDENCE_MD.write_text(md_text, encoding="utf-8")
+    EVIDENCE_JSON.write_text(json_text, encoding="utf-8", newline="\n")
+    EVIDENCE_MD.write_text(md_text, encoding="utf-8", newline="\n")
     print("wrote evals/results/gate-evidence.md")
     print(f"fixture mismatches: {mismatches or 'none'}")
     print(f"host settle ok: {host_ok}")
