@@ -7,6 +7,25 @@ Run from the repo root. A successful acquisition writes `transcript.txt`, `segme
 
 A failed re-acquisition records `last_attempt` on an existing job and preserves its files and status. A successful replacement archives the old `note.md`, any historical `delivery.md`, and `selection.md` under numbered `.prev` names as needed. Historical chunk notes are kept with the archived chunks. A replacement resets the shared repair state.
 
+## One-command flow
+
+1. Start a job with `python scripts/run.py KwhgfwOSToQ --language 中文 --reading-level plain`. Use `--save-pref` to reuse those preferences.
+2. Write `selection.md` and `note.md` in the job directory printed by `run.py`.
+3. Run `python scripts/finish.py artifacts/youtube_KwhgfwOSToQ` to check the note and its coverage. Add `--structure-only` for a read-only structure preflight.
+4. Follow the [review guide](../references/review-guide.md) to write and bind `review.md`.
+5. Render the reading copy with `python scripts/finish.py artifacts/youtube_KwhgfwOSToQ --output-dir channel --require-review`. The command prints the finished path and a timing table for the job.
+
+## Stage timings
+
+`run.py` and `finish.py` record fetch, draft, check, review, and render times in the job's `status.json`. Draft and review time can span invocations. A successful refetch starts a new timing record.
+
+```bash
+python scripts/stage_timing.py summary artifacts
+python scripts/stage_timing.py summary artifacts/youtube_KwhgfwOSToQ evals/results/live --json
+```
+
+Pass job directories or their parent directories. The summary is read-only and shows missing timings as `—` in the table.
+
 ## Smoke
 
 After installing the whole repository directory, check that its scripts and references are present:
