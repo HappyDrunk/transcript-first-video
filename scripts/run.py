@@ -139,9 +139,12 @@ def main(argv: list[str] | None = None) -> int:
                 latest_start = stage_timing.parse_iso(fetch.get("started_at"))
                 if latest_start is not None and latest_start > started_at:
                     return False
-                return not acquired or (
-                    current.get("status") == status and stage_timing.job_fingerprint(job) == post_fp
-                )
+                latest_end = stage_timing.parse_iso(fetch.get("ended_at"))
+                if latest_end is not None and latest_end > ended_at:
+                    return False
+                if not acquired and fetch.get("ok") is True:
+                    return False
+                return current.get("status") == status and stage_timing.job_fingerprint(job) == post_fp
 
             result["timings"] = stage_timing.record_fetch(
                 job, started_at=started_at, ended_at=ended_at, mono_seconds=mono_seconds,

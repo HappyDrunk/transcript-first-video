@@ -191,6 +191,33 @@ class RunFinishTimingTests(unittest.TestCase):
             self.assertEqual((self.fetched / "status.json").read_bytes(), installed)
             self.assertIn("[WARN] timing not recorded: stale job generation", stderr.getvalue())
 
+        with self.subTest(wrapper="run", acquired=False):
+            out = self.root / "concurrent jobs"
+            job = out / self.fetched.name
+            status_path = job / "status.json"
+
+            def fail_after_success(command, **kwargs):
+                nonlocal installed
+                out.mkdir()
+                write_job(job)
+                self.seed_fetch(job)
+                installed = status_path.read_bytes()
+                return subprocess.CompletedProcess(
+                    command, 2, json.dumps({"status": "transcript_ready", "next_step": "retry-timed-transcript"}),
+                )
+
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with (
+                patch.object(run.subprocess, "run", side_effect=fail_after_success),
+                patch.object(stage_timing, "wall", side_effect=[instant(10), instant(15)]),
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+            ):
+                code = run.main([VIDEO_ID, "--out", str(out), "--language", "英文", "--asr", "off", "--json"])
+            report = self.report(subprocess.CompletedProcess([], code, stdout.getvalue(), stderr.getvalue()), 2)
+            self.assertIs(report["timings"]["fetch"]["ok"], True)
+            self.assertEqual(status_path.read_bytes(), installed)
+
         with self.subTest(wrapper="finish"):
             job = self.short_job()
             self.seed_fetch(job)
@@ -210,6 +237,27 @@ class RunFinishTimingTests(unittest.TestCase):
                 report = self.finish_at(job, 0, start=12, end=13, seconds=1)
             self.assertEqual(report["timings"], json.loads(installed)["timings"])
             self.assertEqual(status_path.read_bytes(), installed)
+
+        with self.subTest(wrapper="finish", before_timings=[]):
+            job = self.root / "job with corrupt timings"
+            write_job(job)
+            verify_note.write_job_status(job, dict(self.status(job), timings=[]))
+            status_path = job / "status.json"
+            transcript = (job / "transcript.txt").read_bytes()
+
+            def refetch_same_transcript_after_check(*args, **kwargs):
+                nonlocal installed
+                child = invoke(*args, **kwargs)
+                record_fetch(job, started_at=instant(13), ended_at=instant(14), mono_seconds=1,
+                             ok=True, reset=True)
+                installed = status_path.read_bytes()
+                return child
+
+            with patch.object(finish.subprocess, "run", side_effect=refetch_same_transcript_after_check):
+                report = self.finish_at(job, 0, start=12, end=15, seconds=1)
+            self.assertEqual(report["timings"], json.loads(installed)["timings"])
+            self.assertEqual(status_path.read_bytes(), installed)
+            self.assertEqual((job / "transcript.txt").read_bytes(), transcript)
 
     def test_finish_structure_only_leaves_status_bytes_identical(self):
         job = self.short_job()

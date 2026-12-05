@@ -19,6 +19,9 @@ import user_prefs
 import verify_note
 
 
+_MISSING = object()
+
+
 def _command(*args: str) -> str:
     return subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args)
 
@@ -103,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
 
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("job_dir", type=Path)
     parser.add_argument("--structure-only", action="store_true")
     parser.add_argument("--resume", action="store_true")
@@ -165,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         has_review = mode != "structure" and (job / "review.md").is_file()
         if mode != "structure":
             before_fp = stage_timing.job_fingerprint(job)
-            before_timings = previous_status.get("timings", {})
+            before_timings = previous_status.get("timings", _MISSING)
             before_fetch = stage_timing.fetch_timing(before_timings).get("ended_at")
             started_at, t0 = stage_timing.wall(), stage_timing.mono()
         child = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE if rendering else None,
@@ -183,8 +186,10 @@ def main(argv: list[str] | None = None) -> int:
         def guard(current: dict) -> bool:
             if stage_timing.job_fingerprint(job) != before_fp:
                 return False
-            fetch = stage_timing.fetch_timing(current.get("timings"))
-            return not isinstance(before_timings, dict) or fetch.get("ended_at") == before_fetch
+            current_timings = current.get("timings")
+            if before_timings is not _MISSING and not isinstance(before_timings, dict):
+                return current_timings == before_timings
+            return stage_timing.fetch_timing(current_timings).get("ended_at") == before_fetch
 
         def update(current: dict) -> None:
             stage_timing.close_open_phase(current, "draft", started_at)
