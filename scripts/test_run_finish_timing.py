@@ -7,6 +7,7 @@ import ast
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import finish  # noqa: E402
+import run  # noqa: E402
 import stage_timing  # noqa: E402
 import verify_note  # noqa: E402
 from test_helpers import EN_NOTE, EN_TRANSCRIPT, FIXTURES, ROOT, write_coverage_job, write_job  # noqa: E402
@@ -126,6 +128,7 @@ class RunFinishTimingTests(unittest.TestCase):
         self.assertEqual(report["status"], "transcript_ready")
         self.assertEqual(report["next"], "retry-timed-transcript")
         self.assertEqual(report["reason"], MISSING_TIMESTAMPS)
+        self.assertIsNone(report["timings"]["draft"]["open_since"])
 
     def test_run_empty_transcript_exits_2_reason_passthrough(self):
         result = self.settle("empty_transcript.txt", "--language", "英文", "--json")
@@ -160,6 +163,54 @@ class RunFinishTimingTests(unittest.TestCase):
         self.assertEqual((fresh["check"]["runs"], fresh["check"]["seconds"]), (0, 0))
         self.assertEqual(fresh["draft"]["open_since"], fresh["fetch"]["ended_at"])
 
+    def test_stale_wrapper_does_not_overwrite_newer_job_timings(self):
+        record_fetch = stage_timing.record_fetch
+        installed = None
+
+        def record_after_newer_fetch(job, **kwargs):
+            nonlocal installed
+            record_fetch(job, started_at=instant(10), ended_at=instant(15), mono_seconds=5,
+                         ok=True, reset=True)
+            installed = (job / "status.json").read_bytes()
+            return record_fetch(job, **kwargs)
+
+        with self.subTest(wrapper="run"):
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with (
+                patch.object(stage_timing, "wall", side_effect=[instant(0), instant(20)]),
+                patch.object(stage_timing, "record_fetch", side_effect=record_after_newer_fetch),
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+            ):
+                code = run.main([
+                    "--settle-transcript", str(FIXTURES / "usable_en_timed_transcript.txt"),
+                    "--video-id", VIDEO_ID, "--out", str(self.out), "--language", "英文", "--asr", "off", "--json",
+                ])
+            report = self.report(subprocess.CompletedProcess([], code, stdout.getvalue(), stderr.getvalue()), 0)
+            self.assertEqual(report["timings"], json.loads(installed)["timings"])
+            self.assertEqual((self.fetched / "status.json").read_bytes(), installed)
+            self.assertIn("[WARN] timing not recorded: stale job generation", stderr.getvalue())
+
+        with self.subTest(wrapper="finish"):
+            job = self.short_job()
+            self.seed_fetch(job)
+            status_path = job / "status.json"
+            invoke = subprocess.run
+
+            def refetch_after_check(*args, **kwargs):
+                nonlocal installed
+                child = invoke(*args, **kwargs)
+                (job / "transcript.txt").write_text("Replacement transcript\n", encoding="utf-8")
+                record_fetch(job, started_at=instant(1), ended_at=instant(5), mono_seconds=4,
+                             ok=True, reset=True)
+                installed = status_path.read_bytes()
+                return child
+
+            with patch.object(finish.subprocess, "run", side_effect=refetch_after_check):
+                report = self.finish_at(job, 0, start=12, end=13, seconds=1)
+            self.assertEqual(report["timings"], json.loads(installed)["timings"])
+            self.assertEqual(status_path.read_bytes(), installed)
+
     def test_finish_structure_only_leaves_status_bytes_identical(self):
         job = self.short_job()
         self.seed_fetch(job)
@@ -169,6 +220,29 @@ class RunFinishTimingTests(unittest.TestCase):
         self.assertEqual(report["mode"], "structure")
         self.assertEqual(report["timings"], json.loads(before["status.json"])["timings"])
         self.assertEqual({path.name: path.read_bytes() for path in job.iterdir()}, before)
+
+    def test_structure_only_does_not_write_pycache(self):
+        job = self.short_job()
+        status_path = job / "status.json"
+        before = status_path.read_bytes()
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        source = ROOT / "scripts"
+        for name in ("finish.py", "stage_timing.py", "user_prefs.py", "verify_note.py", "coverage_check.py",
+                     "knowledge_note.py", "verify_rules.py", "quality_gate.py", "c04c_review.py"):
+            shutil.copyfile(source / name, scripts / name)
+        shutil.copytree(source / "verify_rules_pkg", scripts / "verify_rules_pkg",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        env = os.environ.copy()
+        env.pop("PYTHONDONTWRITEBYTECODE", None)
+        env.pop("PYTHONPYCACHEPREFIX", None)
+        self.assertEqual(list(self.root.rglob("__pycache__")), [])
+
+        result = subprocess.run([sys.executable, str(scripts / "finish.py"), str(job), "--structure-only"],
+                                cwd=self.root, env=env, capture_output=True, encoding="utf-8", timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(status_path.read_bytes(), before)
+        self.assertEqual(list(self.root.rglob("__pycache__")), [])
 
     def test_finish_draft_accumulates_across_failed_checks_with_fake_clock(self):
         job = self.short_job()
@@ -268,6 +342,11 @@ class RunFinishTimingTests(unittest.TestCase):
         self.assertEqual(timings["review"]["open_since"], start)
         self.assertIsNotNone(timings["draft"]["open_since"])
 
+        fast = self.report(self.cli("finish.py", job, "--output-dir", target, "--fast", "--json"), 0)
+        self.assertEqual(fast["next"], "deliver")
+        self.assertIsNone(fast["timings"]["review"]["open_since"])
+        self.assertEqual(fast["timings"]["review"]["runs"], 0)
+
     def test_finish_render_records_render_phase_and_deliver(self):
         job = self.root / "job"
         write_job(job)
@@ -344,6 +423,18 @@ class RunFinishTimingTests(unittest.TestCase):
         self.assertEqual(timings["total_seconds"], 6.25)
         self.assertIsNone(timings["wall_seconds"])
 
+    def test_extreme_offset_iso_does_not_crash_finish(self):
+        job = self.short_job()
+        self.seed_fetch(job)
+        for value in ("0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00"):
+            with self.subTest(value=value):
+                status = self.status(job)
+                status["timings"]["draft"].update(started_at=None, open_since=value)
+                verify_note.write_job_status(job, status)
+                report = self.report(self.cli("finish.py", job, "--json"), 0)
+                self.assertGreaterEqual(report["timings"]["clock_issues"], 1)
+                self.assertIsNone(stage_timing.parse_iso(value))
+
     def test_corrupt_timings_is_rebuilt_not_fatal(self):
         job = self.short_job()
         for broken in ("old data", {"schema": 2}, {"schema": 1, "check": [-10]}):
@@ -379,7 +470,8 @@ class RunFinishTimingTests(unittest.TestCase):
         local = {path.stem for path in scripts.glob("*.py")}
         local.update(path.parent.name for path in scripts.glob("*/__init__.py"))
         allowed = sys.stdlib_module_names | local
-        files = ("finish.py", "run.py", "stage_timing.py", Path(__file__).name, "install_check.py", "README.md")
+        limits = {"finish.py": 240, "run.py": 180, "stage_timing.py": 270, "install_check.py": 400}
+        files = (*limits, Path(__file__).name, "README.md")
         for filename in files:
             with self.subTest(filename=filename):
                 data = (scripts / filename).read_bytes()
@@ -387,7 +479,8 @@ class RunFinishTimingTests(unittest.TestCase):
                 self.assertTrue(data.endswith(b"\n"))
                 if filename == "README.md":
                     continue
-                self.assertLessEqual(len(data.splitlines()), 280 if filename == "finish.py" else 400)
+                if filename in limits:
+                    self.assertLessEqual(len(data.splitlines()), limits[filename])
                 for node in ast.walk(ast.parse(data, filename=filename)):
                     if isinstance(node, ast.Import):
                         for alias in node.names:

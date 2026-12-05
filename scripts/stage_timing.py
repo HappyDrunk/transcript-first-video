@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -36,9 +37,24 @@ def parse_iso(value: object) -> datetime | None:
         return None
     try:
         dt = datetime.fromisoformat(value)
-    except ValueError:
+        return dt.astimezone(timezone.utc) if dt.tzinfo is not None else None
+    except (ValueError, OverflowError):
         return None
-    return dt if dt.tzinfo is not None else None
+
+
+def job_fingerprint(job: Path) -> tuple[str | None, str | None]:
+    def digest(name: str) -> str | None:
+        try:
+            return hashlib.sha256((job / name).read_bytes()).hexdigest()
+        except OSError:
+            return None
+
+    return digest("transcript.txt"), digest("segments.json")
+
+
+def fetch_timing(timings: object) -> dict:
+    fetch = timings.get("fetch") if isinstance(timings, dict) else None
+    return fetch if isinstance(fetch, dict) else {}
 
 
 def _seconds(value: object) -> float | None:
@@ -96,12 +112,16 @@ def normalize_timings(raw: object = _MISSING) -> tuple[dict, bool]:
     return timings, repaired
 
 
-def update_job_timings(job: Path, mutator: Callable[[dict], None]) -> dict | None:
+def update_job_timings(job: Path, mutator: Callable[[dict], None], *,
+                       guard: Callable[[dict], bool] | None = None) -> dict | None:
     try:
         with verify_note.job_lock(job):
             status = verify_note.read_job_status(job)
             if not status and json.loads((job / "status.json").read_text(encoding="utf-8")) != {}:
                 raise ValueError("status.json must contain an object")
+            if guard is not None and not guard(status):
+                print("[WARN] timing not recorded: stale job generation", file=sys.stderr)
+                return status.get("timings")
             timings, _ = normalize_timings(status.get("timings", _MISSING))
             mutator(timings)
             timings["total_seconds"] = round(sum(timings[phase]["seconds"] for phase in PHASES), 3)
@@ -117,23 +137,24 @@ def update_job_timings(job: Path, mutator: Callable[[dict], None]) -> dict | Non
             status["timings"] = timings
             verify_note.write_job_status(job, status)
             return timings
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, OverflowError) as exc:
         print(f"[WARN] timing not recorded: {exc}", file=sys.stderr)
         return None
 
 
 def record_fetch(job: Path, *, started_at: datetime, ended_at: datetime,
-                 mono_seconds: float, ok: bool, reset: bool = False) -> dict | None:
+                 mono_seconds: float, ok: bool, reset: bool = False, open_draft: bool = True,
+                 guard: Callable[[dict], bool] | None = None) -> dict | None:
     def update(timings: dict) -> None:
         if reset:
             timings.clear()
             timings.update(normalize_timings()[0])
         record_phase_run(timings, "fetch", started_at=started_at, ended_at=ended_at, mono_seconds=mono_seconds)
         timings["fetch"]["ok"] = ok
-        if ok:
+        if ok and open_draft:
             open_phase(timings, "draft", ended_at)
 
-    return update_job_timings(job, update)
+    return update_job_timings(job, update, guard=guard)
 
 
 def close_open_phase(timings: dict, phase: str, now: datetime) -> None:

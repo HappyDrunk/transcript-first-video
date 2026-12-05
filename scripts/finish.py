@@ -11,6 +11,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+if "--structure-only" in sys.argv:
+    sys.dont_write_bytecode = True
+
 import stage_timing
 import user_prefs
 import verify_note
@@ -33,7 +36,7 @@ def _render_result(child: subprocess.CompletedProcess[str], output: Path | None)
         return 0, {"output": path, "warnings": child.stderr.splitlines()}
     notices, marker, error = child.stderr.rpartition("Reading note not written: ")
     if not marker:
-        return 2, {"reasons": [child.stderr.strip() or f"renderer exited {child.returncode}"]}
+        return 1, {"reasons": [child.stderr.strip() or f"renderer exited {child.returncode}"]}
     warnings = []
     reasons = []
     for line in notices.splitlines():
@@ -133,7 +136,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("--require-review, --fast, --keep-frontmatter and --language require --output-dir or --output")
         if not job.is_dir() or not (job / "status.json").is_file():
             raise ValueError(f"expected a job directory with status.json: {job}")
-        if not isinstance(json.loads((job / "status.json").read_text(encoding="utf-8")), dict):
+        previous_status = json.loads((job / "status.json").read_text(encoding="utf-8"))
+        if not isinstance(previous_status, dict):
             raise ValueError(f"status.json must contain an object: {job}")
     except (OSError, ValueError) as exc:
         result["reasons"] = [str(exc)]
@@ -151,7 +155,8 @@ def main(argv: list[str] | None = None) -> int:
             command.extend(("--language", args.language))
     else:
         target = ("--output-dir", "OUT")
-        command = [sys.executable, str(scripts / "verify_note.py"), "--job", str(job), "--json",
+        interpreter = [sys.executable, "-B"] if args.structure_only else [sys.executable]
+        command = [*interpreter, str(scripts / "verify_note.py"), "--job", str(job), "--json",
                    "--structure-only" if args.structure_only else "--with-coverage"]
         if args.resume:
             command.append("--resume")
@@ -159,6 +164,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         has_review = mode != "structure" and (job / "review.md").is_file()
         if mode != "structure":
+            before_fp = stage_timing.job_fingerprint(job)
+            before_timings = previous_status.get("timings", {})
+            before_fetch = stage_timing.fetch_timing(before_timings).get("ended_at")
             started_at, t0 = stage_timing.wall(), stage_timing.mono()
         child = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE if rendering else None,
                                encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8:backslashreplace"))
@@ -172,6 +180,12 @@ def main(argv: list[str] | None = None) -> int:
 
     timings = status.get("timings")
     if mode != "structure":
+        def guard(current: dict) -> bool:
+            if stage_timing.job_fingerprint(job) != before_fp:
+                return False
+            fetch = stage_timing.fetch_timing(current.get("timings"))
+            return not isinstance(before_timings, dict) or fetch.get("ended_at") == before_fetch
+
         def update(current: dict) -> None:
             stage_timing.close_open_phase(current, "draft", started_at)
             if has_review:
@@ -180,10 +194,12 @@ def main(argv: list[str] | None = None) -> int:
                                           mono_seconds=mono_seconds, set_ended=not rendering or code == 0)
             if code != 0:
                 stage_timing.open_phase(current, "draft", ended_at)
-            elif mode == "check" and status.get("next_step") == "review" and current["review"]["open_since"] is None:
+            elif rendering:
+                current["review"]["open_since"] = None
+            elif status.get("next_step") == "review" and current["review"]["open_since"] is None:
                 stage_timing.open_phase(current, "review", ended_at)
 
-        recorded = stage_timing.update_job_timings(job, update)
+        recorded = stage_timing.update_job_timings(job, update, guard=guard)
         if recorded is not None:
             timings = recorded
 

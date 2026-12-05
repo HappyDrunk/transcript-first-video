@@ -115,6 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         child = subprocess.run(command, stdout=subprocess.PIPE, stderr=None, encoding="utf-8",
                                env=dict(os.environ, PYTHONIOENCODING="utf-8:backslashreplace"))
         mono_seconds, ended_at = stage_timing.mono() - t0, stage_timing.wall()
+        post_fp = stage_timing.job_fingerprint(job)
         try:
             host = json.loads(child.stdout)
             if not isinstance(host, dict):
@@ -133,9 +134,18 @@ def main(argv: list[str] | None = None) -> int:
                   reading_level_source=host.get("reading_level_source", level_source))
     if (job / "status.json").is_file():
         if acquired or not (had_transcript and (job / "transcript.txt").is_file()):
+            def guard(current: dict) -> bool:
+                fetch = stage_timing.fetch_timing(current.get("timings"))
+                latest_start = stage_timing.parse_iso(fetch.get("started_at"))
+                if latest_start is not None and latest_start > started_at:
+                    return False
+                return not acquired or (
+                    current.get("status") == status and stage_timing.job_fingerprint(job) == post_fp
+                )
+
             result["timings"] = stage_timing.record_fetch(
                 job, started_at=started_at, ended_at=ended_at, mono_seconds=mono_seconds,
-                ok=acquired, reset=acquired,
+                ok=acquired, reset=acquired, open_draft=(next_step == "write-note"), guard=guard,
             )
         else:
             result["timings"] = previous_status.get("timings")
