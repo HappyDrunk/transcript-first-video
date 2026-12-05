@@ -162,7 +162,7 @@ def parse_youtube_ref(value: str) -> tuple[str, str]:
     return video_id, f"https://www.youtube.com/watch?v={video_id}"
 
 
-_PLATFORMS = {"youtube", "x"}
+_PLATFORMS = {"youtube"}
 
 
 def job_id_for(video_id: str, platform: str = "youtube") -> str:
@@ -337,16 +337,10 @@ def fetch_ytdlp_captions(
     video_id: str,
     expected_lang: str | None,
     base_cmd: list[str],
-    accept_info=None,
     *,
     include_metadata: bool = False,
 ) -> dict:
-    """Return caption text, or a dict with text None and an error string.
-
-    accept_info(info) may allow a metadata id that is not video_id. YouTube
-    leaves it unset. The X host uses it when the media id differs from the
-    status id but the webpage URL is that status.
-    """
+    """Return caption text, or a dict with text None and an error string."""
     meta_cmd = [
         *base_cmd,
         "-J",
@@ -370,7 +364,7 @@ def fetch_ytdlp_captions(
     except HostError as exc:
         return {"text": None, "error": redact(str(exc))}
     got_id = str(info.get("id") or "")
-    if got_id and got_id != video_id and not (accept_info is not None and accept_info(info)):
+    if got_id and got_id != video_id:
         return {"text": None, "error": "yt-dlp returned a different video id than requested"}
     details = {"metadata": _youtube_metadata(info)} if include_metadata and got_id == video_id else {}
     picked = select_caption_language(info, expected_lang)

@@ -2,7 +2,7 @@
 
 These patterns came from real video-processing failures. They are stated as rules so implementers do not rediscover them the hard way. No secrets, account cookies, or private table ids are included.
 
-Bundled hosts in this repo are YouTube and Twitter/X video only. Lessons below that name Bilibili are about expired media URLs and Chinese ASR. This repo does not ship a Bilibili, Douyin, or Xiaohongshu fetcher.
+The bundled host in this repo is YouTube only. Lessons below that name Bilibili are about expired media URLs and Chinese ASR. This repo does not ship a Bilibili, Douyin, or Xiaohongshu fetcher.
 
 ## 1. Title / tweet is not a watch
 
@@ -52,7 +52,7 @@ Bundled hosts in this repo are YouTube and Twitter/X video only. Lessons below t
 
 **Mistake:** Print SESSDATA / cookies / API keys into logs, receipts, docs, or commits.
 
-**Fix:** Env var names only. Mention validity (“expired”) without values. Prefer public API paths first; cookies are optional accelerators. The bundled YouTube and X hosts do not read a Bilibili session cookie.
+**Fix:** Env var names only. Mention validity (“expired”) without values. Prefer public API paths first; cookies are optional accelerators. The bundled YouTube host does not read a Bilibili session cookie.
 
 ## 9. Host clone instead of capability extract
 

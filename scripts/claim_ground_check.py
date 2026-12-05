@@ -209,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--jobs-root",
         default="",
-        help="optional jobs directory; looks up youtube_<video_id>/transcript.txt and x_<video_id>/transcript.txt",
+        help="optional jobs directory; looks up youtube_<video_id>/transcript.txt",
     )
     ap.add_argument("--out", default="", help="summary JSON path")
     ap.add_argument("--quiet", action="store_true")
@@ -241,10 +241,9 @@ def main(argv: list[str] | None = None) -> int:
             jobs = Path(args.jobs_root)
             if vm:
                 vid_raw = vm.group(1)
-                for cand in (jobs / f"youtube_{vid_raw}", jobs / f"x_{vid_raw}"):
-                    if (cand / "transcript.txt").is_file():
-                        tx = cand / "transcript.txt"
-                        break
+                cand = jobs / f"youtube_{vid_raw}"
+                if (cand / "transcript.txt").is_file():
+                    tx = cand / "transcript.txt"
         row = check_file(f, tx)
         results.append(row)
         if not args.quiet:

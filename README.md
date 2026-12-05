@@ -84,7 +84,7 @@ In our runs, a short video took about 3 minutes in fast mode or 8 minutes in nor
 | You need a study note with quotes and timestamps you can check. | You want a quick gist and can live with unverified details. |
 | You need exact figures from charts or steps and conditions from a long video. | You have a short video and only need the main idea. |
 
-- **YouTube only.** X/Twitter support is frozen.
+- **YouTube only.** Other platforms are not fetched.
 - When `ASR_BACKEND` is unset, videos without captions stop by default and print a setup guide for local speech recognition (ASR). Configure local ASR to proceed.
 - Picture-in-picture slides can be missed, and dense live coding can exceed the CPU budget. The fetch step reports when it falls back to the transcript, and the reading note flags OCR timeouts.
 - Notes prioritize verifiable accuracy over magazine-style prose.

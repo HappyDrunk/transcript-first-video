@@ -40,7 +40,6 @@ FALLBACK_FILES = (
     "scripts/verify_note.py",
     "scripts/verify_report.py",
     "scripts/verify_rules.py",
-    "scripts/x_host.py",
     "scripts/youtube_host.py",
     "scripts/user_prefs.py",
     "references/delivery-format.md",

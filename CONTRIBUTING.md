@@ -2,7 +2,7 @@
 
 This repository is the portable gate and the skill. A production host that drains a queue on a schedule may live in another project. Change the rule here. Leave that host's cron, inbox, and `.env` where they are.
 
-Platforms here are YouTube and Twitter/X video. Do not add Bilibili, Douyin, or Xiaohongshu to this repo.
+This repo fetches YouTube video only. Do not add Bilibili, Douyin, or Xiaohongshu to this repo.
 
 `ASR_BACKEND` defaults to off. A video with no captions finishes as `not_finished`. Do not turn ASR on by default, and do not weaken `quality_gate.py` or `verify_note.py` so a fluent note can pass without a real quote. Do not weaken the knowledge check so a quote stub can pass. Do not claim the gate hears the audio. Do not add a CI job that scores LLM summaries.
 

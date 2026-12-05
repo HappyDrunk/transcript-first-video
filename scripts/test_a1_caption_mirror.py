@@ -281,7 +281,7 @@ class CaptionMirrorTests(unittest.TestCase):
         self.attempt(status["attempts"], layer="env", ok=False, source="caption-mirror")
         self.assert_urls(http, [custom + CAPTIONS_PATH])
 
-    def test_asr_off_plan_preserves_x_host_compatibility(self) -> None:
+    def test_asr_off_plan_reports_not_configured(self) -> None:
         backend, reason = youtube_host.asr_plan("off")
         self.assertEqual(backend, "off")
         self.assertIn("ASR is not configured", reason)

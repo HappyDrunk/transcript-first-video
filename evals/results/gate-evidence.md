@@ -1,6 +1,6 @@
 # Gate evidence
 
-Generated 2026-11-24T08:40:43Z by `python3 scripts/run_evidence.py`.
+Generated 2026-12-04T16:23:44Z by `python3 scripts/run_evidence.py`.
 
 Two bars, both required. (A) No note without a usable transcript: the file has to exist and pass the quality gate. (B) A finished note has to analyze that transcript into reusable knowledge. The four sections are 问题与做法, 完整怎么做, 翻车或别用, and 今天立刻动手一步, and each one quotes a 40-character window of the transcript. A path, a status, or a quote with no analysis is refused.
 
@@ -38,7 +38,7 @@ Reasons:
 
 ## Host deposit behavior
 
-YouTube rows call `youtube_host.py --settle-transcript`. The `x-usable` row calls `x_host.py --settle-transcript`. No network. A passing transcript writes `note.scaffold.md` and does not write a finished `note.md`. Both still run the gate and do not pretend a fetch happened.
+Rows call `youtube_host.py --settle-transcript`. No network. A passing transcript writes `note.scaffold.md` and does not write a finished `note.md`. It still runs the gate and does not pretend a fetch happened.
 
 | video id | status | finished note | scaffold | transcript | exit | expect |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -46,7 +46,6 @@ YouTube rows call `youtube_host.py --settle-transcript`. The `x-usable` row call
 | `stale-deposit-preserved` | not_finished | false | true | true | 2 | failed rerun records the attempt and preserves the prior scaffold and transcript |
 | `empty-asr` | not_finished | false | false | false | 2 | empty transcript writes status only |
 | `zh-loop` | quality_gate_failed | false | false | false | 2 | expected Chinese plus English loop writes status only |
-| `x-usable` | transcript_ready | false | true | true | 0 | x_host settle uses the same gate and writes a scaffold, not a finished note |
 
 ## Live YouTube
 
@@ -65,8 +64,6 @@ yt-dlp did not return captions. The text came from the public mirror fallback. P
 Excerpt:
 
 > All right. Thank you so much, Basil, for the introduction. Hello there. Those of you in the audience, thank you so much for joining us today. My name is Kevin. Uh, technically we don't really have titles. So I am member of technical staff a
-
-X/Twitter live fetch is not part of this run. The `x-usable` settle row covers that host offline.
 
 Attempts:
 

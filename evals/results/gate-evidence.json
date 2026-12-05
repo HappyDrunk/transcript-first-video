@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-24T08:40:43Z",
+  "generated_at": "2026-12-04T16:23:44Z",
   "verifier": [
     {
       "id": "usable-en",
@@ -258,20 +258,6 @@
       "transcript_exists": false,
       "verifier": null,
       "expect": "expected Chinese plus English loop writes status only"
-    },
-    {
-      "id": "x-usable",
-      "video_id": "123456789012345678",
-      "exit_code": 0,
-      "status": "transcript_ready",
-      "finished": false,
-      "reason": "缺时间戳，请用带时间戳的转写重跑",
-      "next_step": "retry-timed-transcript",
-      "note_exists": false,
-      "scaffold_exists": true,
-      "transcript_exists": true,
-      "verifier": null,
-      "expect": "x_host settle uses the same gate and writes a scaffold, not a finished note"
     }
   ],
   "live": {
